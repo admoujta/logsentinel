@@ -113,7 +113,12 @@ outside runtime analysis.
 and explicit transactions. Imports retain normalized fields and physical
 ordinals. New runs reopen verified copies through the existing engines. Read
 queries and summary exports use committed state alone. The [schema](storage-schema.md)
-scopes evidence to cases and results to runs. The ordinary standalone commands
+scopes evidence to cases and results to runs. New stores use 16 KiB
+pages. The [capacity study](storage-performance.md) explains the layout,
+bounded cache of packaged schema definitions and index-first pagination.
+The [SQLite trust policy](sqlite-security.md) assumes controlled local
+databases. Native backups stage and validate a private snapshot before
+making the requested destination visible. The ordinary standalone commands
 continue without opening a database.
 
 ## Target system

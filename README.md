@@ -51,11 +51,11 @@ Inspired by the workflows of Security Operations Centers (SOCs) and digital fore
 
 ### Project snapshot
 
-| **6** detection rules | **532** tests passed | **30,096** events/sec |
+| **6** detection rules | **554** tests passed | **30,096** events/sec |
 | :---: | :---: | :---: |
 | Configurable, explainable rules | Local suite with ML enabled | Phase 5 risk pipeline, 100k events, Apple M2 |
 
-The suite includes 48 investigation tests. The historical throughput figure covers analysis alone. The new import, analysis and SQLite workflow measured **9,879 events/sec** across 100,000 synthetic events. See [engineering results](#engineering-results).
+The suite includes 70 investigation tests. The historical throughput figure covers analysis alone. The new import, analysis and SQLite workflow measured **10,403 events/sec** across 100,000 synthetic events. See [engineering results](#engineering-results).
 
 ## Core capabilities
 
@@ -329,11 +329,12 @@ python benchmarks/risk.py
 python benchmarks/storage.py
 ```
 
-The [persistence benchmark](docs/storage-review.md) includes database
+The [Phase 7.1 persistence benchmark](docs/storage-performance.md) includes database
 initialization, verified event import, deterministic analysis and the
-committed result graph. At 100,000 events the median was **10.122 s**,
-with **191.95 MiB** peak RSS and **409.62 MiB** on disk. Backup took
-another **4.486 s** at the median.
+committed result graph. At 100,000 events the median was **9.613 s**,
+with **197.97 MiB** peak RSS and **280.02 MiB** on disk. Backup took
+another **2.164 s** at the median. The smaller footprint applies to new
+stores. Existing cases retain their page size. See the [native SQLite review](docs/sqlite-security.md).
 
 [Detection evaluation](docs/evaluation.md) · [Correlation evaluation](docs/correlation-evaluation.md) · [Risk evaluation and benchmark methodology](docs/risk-evaluation.md)
 
@@ -414,7 +415,7 @@ The Phase 7 results are local measurements. Publication and integration require 
 | Incident correlation | [Engine](docs/correlation-engine.md) · [Strategies](docs/correlation-strategies.md) · [Evaluation](docs/correlation-evaluation.md) |
 | Risk prioritization | [Engine](docs/risk-engine.md) · [Methodology](docs/risk-methodology.md) · [Evaluation](docs/risk-evaluation.md) |
 | Behavioral analysis | [ML engine](docs/ml-engine.md) · [Scientific results](docs/ml-results.md) |
-| Investigations | [Workflows](docs/storage.md) · [ER diagram and dictionary](docs/storage-schema.md) · [Review and benchmarks](docs/storage-review.md) |
+| Investigations | [Workflows](docs/storage.md) · [ER diagram and dictionary](docs/storage-schema.md) · [Storage review](docs/storage-review.md) · [Capacity](docs/storage-performance.md) |
 | Development | [Repository guidelines](AGENTS.md) · [CI workflow](.github/workflows/ci.yml) |
 
 ## Author

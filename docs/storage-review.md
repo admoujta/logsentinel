@@ -1,5 +1,9 @@
 # Investigation storage verification
 
+See the [Phase 7.1 capacity study](storage-performance.md) and
+[native security policy](sqlite-security.md) for the current revision.
+The Phase 7 measurements and test counts below are preserved for comparison.
+
 ## Performance
 
 Run `python benchmarks/storage.py` from the installed checkout on macOS
@@ -206,3 +210,76 @@ keys and durability stay enabled. Index removal and fixture preparation
 are outside timing. These warm probes exclude serialization, association
 writes and commit, so they do not predict total speedup. Never use profiling
 helpers on a live investigation.
+
+## Phase 7.1 security and regression results
+
+**PASS for local review.** The starting revision 11c813f had 532 passing
+tests and covered 2,827/2,827 statements and 789/790 branches. The current
+suite passed 554 tests. All 22 additional cases use real temporary databases.
+Coverage reached 2,868/2,868 statements and 805/806 branches (99.88%).
+The same inherited edge remains uncovered. No new exclusions were added.
+
+| Interpreter | SQLite | Core passed / skipped | ML passed | Checks |
+| --- | --- | --- | --- | --- |
+| 3.12.13 | 3.54.1 | 506 / 13 | 554 | Passed |
+| 3.13.5 | 3.49.1 | 506 / 13 | 554 | Passed |
+| 3.14.6 | 3.54.1 | 506 / 13 | 554 | Passed |
+
+The clean non-editable matrix used the runtime, tests and harnesses at
+72f70f3. The core checks verified that scikit-learn was absent. Both modes
+ran pip check, advisory scans, the installed CLI and idempotent schema
+initialization. The archive builds used Pydantic 2.14.4, Typer 0.34.0,
+Pytest 9.2.0, Ruff 0.17.8 and pip 26.3.1. The ML installations included
+NumPy 2.6.0, SciPy 1.18.1 and scikit-learn 1.10.0. The benchmark environment
+used Typer 0.31.1 and Coverage.py 7.18.1. Ruff lint and formatting passed.
+pip-audit 2.10.1 reported no known vulnerabilities in the pinned external
+Python packages across six clean checks and the local environment. See
+the [native advisory matrix](sqlite-security.md) for the separate linked
+library assessment. No Phase 7.1 hosted workflow was triggered.
+
+The 27 historical evaluation tests passed on both revisions. The earlier
+holdout detection, grouping and ranking metrics above were reproduced.
+The original ML holdout retained zero forest true positives. The separate
+Phase 6.1 frozen results remain historical measurements. No new selection
+or tuning was conducted. All previous datasets, tests and engines remain
+unchanged.
+
+### Findings and remediation
+
+| Rating | Observation and outcome |
+| --- | --- |
+| Critical / high | No unresolved applicable issue identified in the supported trusted-store model. No arbitrary SQL, untrusted database admission or executable models are part of that model |
+| Medium, corrected | Backup previously wrote directly to the destination. Stage privately, verify and close, finish the source read transaction, then publish via exclusive hard link. Tested interruption, substitution and destination creation during publication |
+| Medium, mitigated | Reject unsupported SQLite capabilities and check FK activation. Disable views and triggers and bound SQL length. The older 3.13 native library still merits a maintained patch build |
+| Medium, mitigated | The 4 MiB page guard previously counted only JSON payloads. Count all selected text before decoding, including normalized events |
+| Medium, residual | A trusted account can alter SQLite files. Foreign keys enforce relationships, not the semantic truth of arbitrary owner-written payloads. Use protected volumes and independently preserved evidence |
+| Low, residual | Competing operations can fail and require retry. An unavailable audit destination cannot record its own failure. Inspect committed runs before retrying |
+
+The tests checked all primary keys, 25 foreign keys, 16 secondary indexes
+and both migrations. Direct SQL attempts to mix case and run keys, move
+links across runs, substitute unregistered digests and reference nonexistent
+ordinals failed. Closing and reopening preserved relationships. Identical
+evidence can be reviewed independently in separate cases. Unique source
+keys and stable policy IDs distinguish deduplication from a new run.
+
+Two concurrent updates and two concurrent analyses were exercised in
+separate tests. Only one writer succeeded per pair. A held reader caused
+an actual busy commit and rollback. SQLite page exhaustion, memory
+failure, denied audit inserts, an interrupted replay, source modification,
+inode replacement and an abrupt child exit left no new completed analysis.
+Failed runs are best effort. A success audit is part of the same transaction
+as its run. A filesystem change after the final sweep remains possible.
+
+A concurrent reader and a reserved writer allowed a consistent backup of
+the earlier state. An active journal blocked a new backup. Damaged pages,
+bad migration ledgers, unsupported versions and broken foreign keys blocked
+restoration. A private pre-crash snapshot restored to a new path, and native
+recovery of the known synthetic test journal also recovered exactly the
+previous run. The application refuses residual sidecars. This test does
+not establish physical power-loss durability.
+
+Git ignore checks covered case stores, staging names, backups, journals,
+WAL, SHM and dedicated evidence and export directories. Human output omits
+notes and sensitive event fields. JSON is sensitive. Shell redirection
+creates the destination under the operator's umask. The application
+cannot guarantee permissions of an arbitrary consumer or redirected file.
