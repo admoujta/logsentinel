@@ -1,0 +1,21 @@
+{
+    "01": {"intent": "Ordinary weekday sign-in", "leads": []},
+    "02": {"intent": "Targeted rapid login guessing", "leads": ["LS-001"]},
+    "03": {"intent": "Attempts across unrelated accounts from one client", "leads": ["LS-002"]},
+    "04": {"intent": "Suspicious session following failed guesses", "leads": ["LS-003"]},
+    "05": {"intent": "Unexpected overnight access", "leads": ["LS-004"]},
+    "06": {"intent": "Repeated suspicious SSH access attempts", "leads": ["LS-005"]},
+    "07": {"intent": "Unexpected sustained deny burst", "leads": ["LS-006"]},
+    "08": {"intent": "Isolated typos followed by a correction", "leads": []},
+    "09": {"intent": "Approved weekend maintenance", "leads": []},
+    "10": {"intent": "Authorized client retrying stale credentials", "leads": []},
+    "11": {"intent": "Slow attempts against distinct accounts", "leads": ["LS-002"]},
+    "12": {"intent": "Suspicious login sequence missing host telemetry", "leads": ["LS-003"]},
+    "13": {"intent": "Routine denials across separate clients", "leads": []},
+    "14": {"intent": "Unrelated legitimate success on a second host", "leads": []},
+    "15": {"intent": "Copied retries from a duplicate collector", "leads": []},
+    "16": {
+        "intent": "Suspicious SSH burst followed by an unexpected session",
+        "leads": ["LS-003", "LS-005"]
+    }
+}
