@@ -174,3 +174,6 @@ accounted for 4,804 splits but had no variation in these later samples.
 Split counts describe the fitted trees and cannot attribute an individual
 decision. A gap in collection, legitimate maintenance and abuse can produce
 identical inputs. A threshold alone cannot resolve that ambiguity.
+
+See the [Phase 6.1 study](ml-study.md) and [frozen comparison results](ml-results.md)
+for the independent cohorts, failure-focused SVM and repeated CLI benchmarks.
