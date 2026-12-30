@@ -1,0 +1,77 @@
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+
+from logsentinel.evidence import IngestionError
+from logsentinel.parsers import Format, RecordError, csv_header, parse_record
+
+TIME = "2026-01-01T01:00:00+01:00"
+SSH = f"{TIME} demo sshd[7]: Failed password for invalid user demo from 192.0.2.1 port 23 ssh2"
+FW = f"{TIME} demo firewall DENY SRC=2001:db8::1"
+
+
+@pytest.mark.parametrize("fmt", [Format.JSON, Format.JSONL])
+def test_embedded_provenance(fmt):
+    obj = {"source_id": "demo", "record_number": 24, "action": "login", "timestamp": TIME}
+    result = parse_record(json.dumps(obj).encode(), fmt, "other", 2)
+    assert (result.event.source_id, result.event.record_number) == ("demo", 24)
+    assert result.event.timestamp == datetime(2026, 1, 1, tzinfo=UTC)
+
+
+def test_csv():
+    header = csv_header(b"timestamp,action,user,host,record_number")
+    event = parse_record(f'{TIME},login,"demo,1",,3'.encode(), Format.CSV, "file", 1, header).event
+    assert (event.user, event.host, event.record_number) == ("demo,1", None, 3)
+
+
+@pytest.mark.parametrize(
+    "header", [b"action", b"timestamp,action,action", b"timestamp,action,x", None]
+)
+def test_bad_header(header):
+    with pytest.raises(IngestionError):
+        csv_header(header)
+
+
+def test_ssh():
+    result = parse_record(SSH.encode(), Format.SSH, "file", 1)
+    assert (result.event.action, result.event.outcome) == ("ssh_password", "failure")
+    assert result.skipped == ("pid", "port", "protocol", "invalid_user_marker")
+
+
+def test_firewall():
+    event = parse_record(FW.encode(), Format.FIREWALL, "file", 2).event
+    assert event.action == "firewall_deny"
+    assert event.outcome == "unknown"
+    assert str(event.source_ip) == "2001:db8::1"
+
+
+@pytest.mark.parametrize(
+    ("fmt", "raw", "code"),
+    [
+        (Format.JSONL, b'{"x":1,"x":2}', "duplicate_key"),
+        (Format.JSON, b'{"x":1}', "unknown_field"),
+        (Format.JSON, b"[]", "expected_object"),
+        (Format.JSON, b"{}", "invalid_timestamp"),
+        (Format.JSON, b"{", "invalid_json"),
+        (Format.SSH, SSH.replace("port 23", "port 99999").encode(), "invalid_ssh"),
+        (Format.SSH, SSH.replace(TIME, "Dec 30 00:00:00").encode(), "invalid_ssh"),
+        (Format.SSH, SSH.replace("192.0.2.1", "nope").encode(), "invalid_source_ip"),
+        (Format.FIREWALL, FW.replace("DENY", "LOG").encode(), "invalid_firewall"),
+        (Format.FIREWALL, FW.replace("+01:00", "").encode(), "invalid_timestamp"),
+        (Format.CSV, b"bad", "csv_column_count"),
+        (Format.CSV, b'"oops', "invalid_csv"),
+        (Format.CSV, b"a,b,no", "invalid_record_number"),
+    ],
+)
+def test_rejections(fmt, raw, code):
+    with pytest.raises(RecordError, match=code):
+        parse_record(raw, fmt, "file", 1, ("timestamp", "action", "record_number"))
+
+
+def test_inference():
+    assert Format.infer(Path("auth.log")) == Format.SSH
+    assert Format.infer(Path("events.NDJSON")) == Format.JSONL
+    with pytest.raises(IngestionError):
+        Format.infer(Path("demo.log"))
