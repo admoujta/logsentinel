@@ -1,8 +1,8 @@
 # Architecture
 
-Phase 7 keeps one installable package under `src/logsentinel`. Typer handles
+Phase 8 keeps one installable package under `src/logsentinel`. Typer handles
 arguments and exit codes in `cli.py`. The ingestion service works independently
-of the CLI, so future interfaces can share validation and provenance rules.
+of the CLI, so both interfaces share validation and provenance rules.
 
 ## Implemented ingestion pipeline
 
@@ -123,7 +123,8 @@ continue without opening a database.
 
 ## Target system
 
-The dashboard and PDF paths below are planned.
+The [optional dashboard](dashboard.md) shares case services with the CLI.
+PDF reporting remains future work.
 
 ```mermaid
 flowchart TD
@@ -137,7 +138,7 @@ flowchart TD
   R --> B[(SQLite)]
   S --> X[Rules and correlation]
   S --> M[Optional NumPy and scikit-learn]
-  S --> P[ReportLab PDF export]
+  S -.-> P[Future PDF export]
 ```
 
 Keep decisions in case services so both interfaces produce the same results.
@@ -170,6 +171,6 @@ counts in a case manifest. Mark interrupted imports incomplete and surface gaps
 during review. Within each input, order equal timestamps by physical ordinal.
 
 Keep case data on the analyst's machine. Disable telemetry, use bundled assets,
-bind the future UI to loopback and escape displayed fields. Restrict exports to
+bind the UI to loopback and escape displayed fields. Restrict exports to
 analyst-selected local destinations. The application assumes a trusted workstation
 and cannot establish the authenticity of a source before acquisition.
