@@ -14,15 +14,16 @@ flowchart TD
   B --> R[framing.py separates lines or JSON elements]
   R --> P[parsers.py decodes and maps fields]
   P --> M{SecurityEvent v1}
-  M -->|Valid| A[Provisional event callback]
+  M -->|Valid| A[Private outcome counters]
   M -->|Rejected| D[Safe reason and ordinal]
   A --> V{Final digest and identity checks}
   D --> V
   V -->|Match| S[Verified summary]
+  S -->|Optional Python consumer| C[Replay with per-block digest checks]
   V -->|Mismatch| X[Abort and discard provisional results]
 ```
 
-`ingestion.py` drives both passes. Only the final summary crosses the CLI
+`ingestion.py` drives two source passes and optional replay. Only the final summary crosses the CLI
 boundary on a completed scan. Structural failures abort the scan. Per-record
 failures allow later records to be examined. Counters use fixed diagnostic
 labels and a bounded example list. The standalone validator uses the same

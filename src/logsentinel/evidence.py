@@ -77,8 +77,9 @@ def _identity(info: os.stat_result) -> tuple[int, ...]:
 def _blocks(stream: BinaryIO, size: int) -> Iterator[bytes]:
     remaining = size
     while remaining:
-        block = stream.read(min(remaining, BLOCK))
-        if not block:
+        requested = min(remaining, BLOCK)
+        block = stream.read(requested)
+        if not block or len(block) != requested:
             raise IngestionError("source_changed")
         remaining -= len(block)
         yield block
@@ -91,10 +92,14 @@ class Evidence:
     sha256: str
     size: int
     chunks: Iterator[bytes]
+    identity: tuple[int, ...]
+    block_digests: tuple[bytes, ...]
 
 
 @contextmanager
-def evidence(path: Path, limits: Limits) -> Iterator[Evidence]:
+def evidence(
+    path: Path, limits: Limits, *, replay_of: Evidence | None = None
+) -> Iterator[Evidence]:
     """A result is provisional until the context exits successfully."""
     try:
         with _parent(path) as parent:
@@ -105,23 +110,35 @@ def evidence(path: Path, limits: Limits) -> Iterator[Evidence]:
                 raise IngestionError("file_too_large")
             flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
             fd = os.open(path.name, flags, dir_fd=parent)
-        with os.fdopen(fd, "rb") as stream:
+        with os.fdopen(fd, "rb", buffering=0) as stream:
             initial = _identity(info)
             if _identity(os.fstat(fd)) != initial:
                 raise IngestionError("source_changed")
-            original = hashlib.sha256()
-            for block in _blocks(stream, info.st_size):
-                original.update(block)
-            stream.seek(0)
+            if replay_of is None:
+                original = hashlib.sha256()
+                digests = []
+                for block in _blocks(stream, info.st_size):
+                    original.update(block)
+                    digests.append(hashlib.sha256(block).digest())
+                expected = original.hexdigest()
+                block_digests = tuple(digests)
+                stream.seek(0)
+            else:
+                if initial != replay_of.identity:
+                    raise IngestionError("source_changed")
+                expected = replay_of.sha256
+                block_digests = replay_of.block_digests
             parsed = hashlib.sha256()
 
             def chunks() -> Iterator[bytes]:
-                for block in _blocks(stream, info.st_size):
+                for index, block in enumerate(_blocks(stream, info.st_size)):
+                    if hashlib.sha256(block).digest() != block_digests[index]:
+                        raise IngestionError("source_changed")
                     parsed.update(block)
                     yield block
 
-            yield Evidence(original.hexdigest(), info.st_size, chunks())
-            if parsed.digest() != original.digest() or _identity(os.fstat(fd)) != initial:
+            yield Evidence(expected, info.st_size, chunks(), initial, block_digests)
+            if parsed.hexdigest() != expected or _identity(os.fstat(fd)) != initial:
                 raise IngestionError("source_changed")
             with _parent(path) as parent:
                 current = os.stat(path.name, dir_fd=parent, follow_symlinks=False)

@@ -1,7 +1,6 @@
 """Command-line entry point."""
 
 import json
-from collections import Counter
 from dataclasses import asdict
 from importlib.metadata import version
 from pathlib import Path
@@ -9,7 +8,6 @@ from typing import Annotated, Never
 
 import typer
 
-from logsentinel.events import SecurityEvent
 from logsentinel.evidence import IngestionError, Limits
 from logsentinel.ingestion import DEFAULT_LIMITS, ingest
 from logsentinel.parsers import Format
@@ -58,11 +56,6 @@ def generate_command(
 
 
 def _run(path: Path, name: str | None, limits: Limits, *, summarize: bool) -> None:
-    outcomes: Counter[str] = Counter()
-
-    def count(_ordinal: int, event: SecurityEvent) -> None:
-        outcomes[event.outcome] += 1
-
     try:
         fmt = None
         if name is not None:
@@ -70,13 +63,13 @@ def _run(path: Path, name: str | None, limits: Limits, *, summarize: bool) -> No
                 fmt = Format.JSONL if name == "ndjson" else Format(name)
             except ValueError:
                 raise IngestionError("unsupported_format") from None
-        result = ingest(path, fmt=fmt, limits=limits, on_event=count if summarize else None)
+        result = ingest(path, fmt=fmt, limits=limits)
     except IngestionError as exc:
         _fail(exc)
     report = asdict(result)
     report["complete"] = True
-    if summarize:
-        report["outcomes"] = dict(outcomes)
+    if not summarize:
+        del report["outcomes"]
     typer.echo(json.dumps(report))
     if result.rejected:
         raise typer.Exit(1)

@@ -68,3 +68,23 @@ def test_integrity_error_no_success(tmp_path, monkeypatch):
     assert result.exit_code == 2
     assert result.stdout == ""
     assert json.loads(result.stderr)["error"] == "source_changed"
+
+
+@pytest.mark.parametrize("command", ["ingest", "validate"])
+def test_actual_integrity_failure_withholds_summary(tmp_path, monkeypatch, command):
+    import logsentinel.ingestion as pipeline
+
+    path = tmp_path / "demo.ndjson"
+    path.write_text('{"timestamp":"2026-01-01T00:00:00Z","action":"demo"}')
+    parse = pipeline.parse_record
+
+    def replace_after_parse(*args):
+        parsed = parse(*args)
+        path.unlink()
+        return parsed
+
+    monkeypatch.setattr(pipeline, "parse_record", replace_after_parse)
+    result = runner.invoke(app, [command, "--input", str(path)])
+    assert result.exit_code == 2
+    assert result.stdout == ""
+    assert json.loads(result.stderr) == {"complete": False, "error": "source_changed"}

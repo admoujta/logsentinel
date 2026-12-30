@@ -101,3 +101,34 @@ def test_substitution_at_open(tmp_path, monkeypatch):
     monkeypatch.setattr(os, "open", replace_at_open)
     with pytest.raises(IngestionError, match="source_changed"), evidence(path, Limits()):
         pytest.fail("substituted source accepted")
+
+
+def test_replacement_before_replay(tmp_path):
+    path = tmp_path / "demo"
+    path.write_bytes(b"demo")
+    with evidence(path, Limits()) as source:
+        assert list(source.chunks) == [b"demo"]
+    replacement = tmp_path / "other"
+    replacement.write_bytes(b"demo")
+    replacement.replace(path)
+    with (
+        pytest.raises(IngestionError, match="source_changed"),
+        evidence(path, Limits(), replay_of=source),
+    ):
+        pytest.fail("substitution accepted")
+
+
+def test_missing_no_follow_fails_closed(tmp_path, monkeypatch):
+    monkeypatch.delattr(os, "O_NOFOLLOW")
+    with (
+        pytest.raises(IngestionError, match="unsupported_platform"),
+        evidence(tmp_path / "demo", Limits()),
+    ):
+        pytest.fail("unprotected open")
+
+
+def test_incomplete_consumption_cannot_verify(tmp_path):
+    path = tmp_path / "demo"
+    path.write_bytes(b"a" * (BLOCK + 1))
+    with pytest.raises(IngestionError, match="source_changed"), evidence(path, Limits()) as source:
+        assert len(next(source.chunks)) == BLOCK

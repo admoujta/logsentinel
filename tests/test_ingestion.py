@@ -102,3 +102,61 @@ def test_recover_from_deep_jsonl_and_preserve_ordinal(tmp_path):
     summary = ingest(path, on_event=lambda n, event: seen.append(n))
     assert summary.reasons == {"json_depth_limit": 1}
     assert seen == [2]
+
+
+def test_no_delivery_before_document_is_complete(tmp_path):
+    path = tmp_path / "demo.json"
+    path.write_text("[" + ROW + ",")
+    seen = []
+    with pytest.raises(IngestionError, match="invalid_json_document"):
+        ingest(path, on_event=lambda n, event: seen.append(n))
+    assert seen == []
+
+
+def test_no_delivery_on_final_identity_failure(tmp_path, monkeypatch):
+    import logsentinel.ingestion as pipeline
+
+    path = tmp_path / "demo.jsonl"
+    path.write_text(ROW)
+    parse = pipeline.parse_record
+    seen = []
+
+    def mutate(*args):
+        parsed = parse(*args)
+        path.write_text(ROW + "\n")
+        return parsed
+
+    monkeypatch.setattr(pipeline, "parse_record", mutate)
+    with pytest.raises(IngestionError, match="source_changed"):
+        ingest(path, on_event=lambda n, event: seen.append(n))
+    assert seen == []
+
+
+def test_replay_checks_each_block_before_delivery(tmp_path):
+    from logsentinel.evidence import BLOCK
+
+    path = tmp_path / "demo.jsonl"
+    # Place the second record in the next read block.
+    path.write_bytes(ROW.encode().ljust(BLOCK - 1) + b"\n" + ROW.encode())
+    seen = []
+
+    def mutate_after_first(ordinal, event):
+        seen.append(ordinal)
+        with path.open("r+b") as stream:
+            stream.seek(BLOCK)
+            stream.write(ROW.replace("login", "other").encode())
+
+    with pytest.raises(IngestionError, match="source_changed"):
+        ingest(path, on_event=mutate_after_first)
+    assert seen == [1]
+
+
+def test_embedded_collisions_cannot_replace_physical_provenance(tmp_path):
+    path = tmp_path / "demo.jsonl"
+    row = json.dumps(dict(json.loads(ROW), source_id="sha256:claimed", record_number=1))
+    path.write_text(f"{row}\ninvalid\n{row}")
+    seen = []
+    result = ingest(path, on_event=lambda n, event: seen.append((n, event.record_number)))
+    assert result.sha256 == hashlib.sha256(path.read_bytes()).hexdigest()
+    assert seen == [(1, 1), (3, 1)]
+    assert result.examples[0].ordinal == 2

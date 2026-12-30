@@ -115,9 +115,16 @@ summary = ingest(Path("data/synthetic/events.jsonl"), on_event=count)
 print(summary.accepted, summary.rejected, counts)
 ```
 
-Callbacks run before final source verification. Only use reversible in-memory
-operations. Discard results if ingestion raises or is interrupted. Avoid rendering
-unescaped labels or interpreting event fields as commands, markup or formulas.
+The CLI computes counters privately and only releases them after both passes
+and final source checks succeed. Python callbacks require an additional read.
+Delivery starts only after a complete verified scan. The importer checks the
+reopened file identity and verifies every replay block against the initial
+SHA-256 block digests before parsing it. No plaintext spool is created.
+
+If the file changes during replay, a consumer may already have received a
+verified prefix. Only a successful return confirms delivery of the full scan.
+Keep callback effects reversible and discard partial aggregates on failure or
+interruption. Never interpret labels as commands, markup or formulas.
 
 ## Generator and security boundaries
 
@@ -139,6 +146,8 @@ unescaped labels or interpreting event fields as commands, markup or formulas.
   including a final path lookup. Reads can update filesystem access time.
   Use read-only forensic copies. These checks cannot authenticate acquisition,
   prevent all races or detect every transient change on hostile filesystems.
-- Processing retains bounded chunks, a record buffer, decoded values and
-  counters. Larger configured limits increase resource use. This phase offers
+- Processing retains bounded chunks, a record buffer, decoded values, counters
+  and one 32-byte digest per 64 KiB block (128 KiB of digest bytes
+  at the default maximum file size, plus Python object overhead). Larger limits
+  increase resource use. This phase offers
   no case store, deduplication, permanent manifest or incident classification.
