@@ -221,3 +221,28 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# LogSentinel local evidence, work products and secrets
+.env.*
+.venv*/
+.aws/
+secrets/
+credentials.*
+*.pem
+*.key
+*.p12
+*.pfx
+data/
+evidence/
+logs/
+reports/
+exports/
+*.log.*
+*.evtx
+*.pcap*
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
