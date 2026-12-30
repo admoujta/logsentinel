@@ -75,3 +75,21 @@ def test_inference():
     assert Format.infer(Path("events.NDJSON")) == Format.JSONL
     with pytest.raises(IngestionError):
         Format.infer(Path("demo.log"))
+
+
+@pytest.mark.parametrize(
+    ("change", "code"),
+    [
+        ({"timestamp": "2026-01-01T00:00:00+00:99"}, "invalid_timestamp"),
+        ({"timestamp": "2026-01-01T00:00:00.1234567Z"}, "invalid_timestamp"),
+        ({"timestamp": "0001-01-01T00:00:00+01:00"}, "invalid_event"),
+        ({"timestamp": "2026-01-01\n00:00:00Z"}, "invalid_timestamp"),
+        ({"source_ip": "fe80::1%\n"}, "invalid_source_ip"),
+        ({"source_ip": "fe80::1%eth0"}, "invalid_source_ip"),
+        ({"action": "\ud800"}, "invalid_action"),
+    ],
+)
+def test_untrusted_fields(change, code):
+    fields = {"timestamp": TIME, "action": "login"} | change
+    with pytest.raises(RecordError, match=code):
+        parse_record(json.dumps(fields).encode(), Format.JSONL, "demo", 1)

@@ -101,6 +101,12 @@ def _json(text: str) -> dict[str, object]:
     return fields
 
 
+# datetime.fromisoformat can roll invalid offset minutes into hours and truncate
+# excess fractional digits. Reject both before handing values to SecurityEvent.
+_TIMESTAMP = re.compile(
+    r"[0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}"
+    r"(?:\.[0-9]{1,6})?(?:Z|[+-](?:[01][0-9]|2[0-3]):?[0-5][0-9])"
+)
 _SSH = re.compile(
     r"(?P<timestamp>\S+) (?P<host>\S+) sshd\[[0-9]+\]: "
     r"(?P<result>Accepted|Failed) (?P<method>password|publickey) for "
@@ -147,6 +153,12 @@ def parse_record(
             raise RecordError("invalid_firewall")
         fields = {name: match[name] for name in ("timestamp", "host", "source_ip")}
         fields["action"] = "firewall_" + match["decision"].lower()
+    timestamp = fields.get("timestamp")
+    if not isinstance(timestamp, str) or not _TIMESTAMP.fullmatch(timestamp):
+        raise RecordError("invalid_timestamp")
+    address = fields.get("source_ip")
+    if isinstance(address, str) and "%" in address:
+        raise RecordError("invalid_source_ip")
     fields.setdefault("source_id", source_id)
     fields.setdefault("record_number", ordinal)
     try:
