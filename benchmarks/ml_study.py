@@ -1,6 +1,7 @@
 """Run one bounded, synthetic-only Phase 6.1 comparison per fresh process."""
 
 import argparse
+import hashlib
 import json
 import resource
 import sys
@@ -128,13 +129,16 @@ def evaluate(rows, names):
 
 
 def run(root, role, method, view):
+    lock = json.loads(LOCK.read_text())
+    if hashlib.sha256(MANIFEST.read_bytes()).hexdigest() != lock["manifest_sha256"]:
+        raise ValueError("manifest drift")
     manifest = json.loads(MANIFEST.read_text())[role]
     windows, rules, count = prepare(root, role)
     cutoffs, scores, fit_time, infer_time = score(
         *(project(matrix(w), view) for w in windows), method
     )
     if role != "development":
-        frozen = json.loads(LOCK.read_text())["cutoffs"][method][view]
+        frozen = lock["cutoffs"][method][view]
         if not np.allclose(cutoffs, frozen, rtol=0, atol=1e-12):
             raise ValueError("unreproduced thresholds")
         cutoffs = frozen

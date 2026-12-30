@@ -85,3 +85,32 @@ runs in a fresh process. Fit timing includes scaling and calibration.
 Inference measures transformation and scoring. RSS includes imports,
 regeneration, rules and the model. Small differences are noisy. Evaluate
 all frozen comparisons on both later queues without reselection.
+
+## Frozen development decision and reproduction
+
+The [selection record](../benchmarks/ml_selection.json) fixes all 48
+calibration cutoffs, the manifest digest, per-family hybrid picks and
+both global choices. Development comprised 377 windows including 85
+positives. Rules found 37 with 49 false alerts. The highest hybrid F1
+was 0.723810 for the five-column SVM at percentile 99, with 76 true
+and 49 false alerts. The best standalone F1 was 0.840237 for the same
+projection at percentile 95. Standalone performance cannot justify
+dropping rule findings. Retain the hybrid selection even if another
+choice later performs better. Recompute and check cutoffs to absolute
+tolerance 1e-12, then apply the exact frozen values on both later queues.
+Use the recorded environment for numerical reproduction.
+
+From the root with the ML extra installed, run each command in its own
+process. Each outputs metrics for all three thresholds. Run development
+alone to repeat selection. Keep the other roles for independent evaluation.
+
+```sh
+set -e
+for role in development final adversarial; do
+  for method in robust forest lof svm; do
+    for view in original count behavior history; do
+      python -m benchmarks.ml_study "$role" "$method" "$view"
+    done
+  done
+done
+```
