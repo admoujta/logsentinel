@@ -64,3 +64,40 @@ trees, training sample size and scored windows. Budget for all source labels,
 arrays, findings, references, risk results and model allocations together.
 Logical ceilings cannot guarantee an OS memory quota. A hard kill can leave
 partial output without diagnostics. Discard it.
+
+## Phase 6.1 dependency and evidence review
+
+Start a fresh virtual environment with a trusted wheel source and update the
+installer before installing project extras. CI runs this step in each job.
+
+```sh
+python -m pip install --upgrade --only-binary=:all: 'pip>=26.2'
+```
+
+The Python 3.12, 3.13 and 3.14 environments initially bundled pip 26.1,
+25.1.1 and 26.1.2 respectively. The advisory scan flagged only pip in
+these clean environments. The latest reported fix floor was 26.2. This
+is an installation-time risk. Runtime analysis invokes no package manager.
+The project environment had pip 26.3.1 and no reported advisories.
+The audit used pip-audit 2.10.1 in a separate environment with the PyPI
+service, exact public package names and versions from pip list, and no
+local project entry. No case data or local paths were sent. This checks
+known Python package advisories at scan time. It cannot certify wheel
+contents, future resolutions, OS libraries or the hosted runner image.
+Dependency ranges are unlocked. Repeat the scan after installation changes.
+
+ML still uses the original descriptor checks, verified replay and a separate
+rule read. A rejected record before a valid one used to appear as an
+interrupted replay. Check validated rejection counts before reporting a
+gap. Both paths withhold results. Regression tests cover all three roles.
+A suspended reader also retained the final import through inference.
+Dropping that reference after staging releases the buffer without closing
+the evidence guard. Round only the earliest and latest UTC timestamps
+for cross-partition checks. Unsorted and ignored records remain in scope.
+
+The optional [SVM policy](../configs/ml-svm.toml) keeps the same workload
+limits and adds a hard 1,024-window training ceiling. The anomaly cap
+applies to either model. Each SVM prediction compares with at most 1,024
+support vectors. Strict settings reject overrides of its learned-score
+cutoff, model shape or schedule. Models stay in memory. Check the
+[experiment results](ml-results.md) for drift and alert volume before use.
