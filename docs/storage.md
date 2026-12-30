@@ -1,0 +1,40 @@
+# Local investigation storage
+
+An investigation is the unit of ownership. A run records one immutable
+analysis of an explicit set of verified sources. Retrieval reads SQLite and
+never invokes a parser or an estimator. Case management uses the same offline
+POSIX trust boundary as [ingestion](ingestion.md).
+
+```mermaid
+flowchart TD
+    A[Typer commands] --> B[Investigation services]
+    B --> C[Read-only file guards]
+    C --> D[Ingestion or rule, correlation and risk engines]
+    D --> E[Optional experimental ML]
+    D --> F[Transactional repositories]
+    E --> F
+    F --> G[Final descriptor and path verification]
+    G -->|Pass| H[Commit results and audit together]
+    G -->|Fail| I[Rollback then attempt a failure audit]
+    B --> J[Bounded stored queries and summary]
+```
+
+## Persistence contract
+
+Use native SQLite and packaged, ordered SQL migrations. Open connections
+per operation. Keep SQL out of the command layer. Enable foreign keys,
+disable trusted schema and use full synchronization with rollback journaling.
+Serialize mutations with an immediate transaction. Limit lock waits.
+Database files, journals, backups and machine output are sensitive.
+
+One verified digest within one case owns the physical record ordinals.
+Never trust embedded record numbers for this relationship. Store normalized
+observations without raw lines. Save a local locator for explicit reanalysis,
+keep it out of query and audit output and reject changed bytes. A digest
+binds content to a run without establishing acquisition authenticity.
+
+Preserve immutable domain IDs within a run. Use relational references for
+membership, ordering and provenance, with versioned domain snapshots for
+explanations. All derived writes and the completion audit share a transaction.
+Filesystem verification and database commit cannot be atomic across files.
+Work with authorized, immutable copies on a trusted local machine.

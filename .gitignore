@@ -246,3 +246,10 @@ exports/
 *.sqlite-*
 *.sqlite3
 *.sqlite3-*
+# Local case recovery copies and rollback journals
+backups/
+*.backup
+*.bak
+*-journal
+*-wal
+*-shm
