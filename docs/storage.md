@@ -53,3 +53,21 @@ keeps the original import time and records DUPLICATE. Conflicting parsers
 fail. A changed file is a different source. Keep all registered copies
 available for reanalysis. Up to 150,000 events per source are inserted
 in batches of 512 in one transaction. Any rejection invalidates the import.
+
+## Analysis publication
+
+A new run covers every registered digest in the case. Open each copy
+under an additional evidence guard. Compare the independently parsed
+manifest with the stored digest, size, parser and accepted count. Run
+the existing deterministic pipeline with an optional risk policy. ML
+requires a separate explicit call, uses default risk policy and checks
+its results against the independent deterministic run. Training and
+calibration remain external and their verified manifests are retained
+in the model card. No fitted object is stored.
+
+After staging, re-read all guarded blocks and recheck descriptors and
+paths before recording completion. Readers only see committed rows.
+On failure roll back first. If the case and database remain available,
+write a FAILED run with zero results and a failure audit in a separate
+transaction. A lock, exhausted disk or hard kill can prevent that entry.
+There is no automatic retry or result reuse.

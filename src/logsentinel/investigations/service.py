@@ -7,15 +7,20 @@ from pathlib import Path
 
 from logsentinel.detection.windows import IncompleteAnalysis
 from logsentinel.evidence import IngestionError
+from logsentinel.investigations import analysis
 from logsentinel.investigations.models import (
     ACTOR,
     IDENTITY,
     TRANSITIONS,
+    Attempt,
     Details,
     Investigation,
     Status,
 )
+from logsentinel.ml.config import MLConfig
+from logsentinel.risk.config import RiskConfig
 from logsentinel.storage import repositories as repo
+from logsentinel.storage import results
 from logsentinel.storage.connection import StoreError, connect, transaction
 
 
@@ -36,7 +41,7 @@ class Cases:
 
     @contextmanager
     def _change(
-        self, case_id: str, action: str
+        self, case_id: str, action: str, run: Attempt | None = None
     ) -> Iterator[tuple[sqlite3.Connection, Investigation]]:
         IDENTITY.validate_python(case_id)
         with connect(self.path) as db:
@@ -51,7 +56,11 @@ class Cases:
                     yield db, case
             except (Exception, KeyboardInterrupt) as exc:
                 with suppress(sqlite3.Error, StoreError, MemoryError), transaction(db):
-                    repo.audit(db, case_id, self.actor, action, "FAILED")
+                    if run:
+                        results.attempt(db, run)
+                    repo.audit(
+                        db, case_id, self.actor, action, "FAILED", run.run_id if run else None
+                    )
                 if isinstance(exc, (IngestionError, IncompleteAnalysis)):
                     raise StoreError(str(exc)) from None
                 raise
@@ -84,4 +93,26 @@ class Cases:
                 "DUPLICATE" if info["duplicate"] else "OK",
                 digest=info["digest"],
             )
+            return info
+
+    def analyze(self, case_id: str, config: RiskConfig | None = None) -> dict:
+        policy = config or RiskConfig()
+        run = analysis.new_run(case_id, policy)
+        with self._change(case_id, "analyze", run) as (db, _):
+            info = analysis.execute(db, run, policy)
+            repo.audit(db, case_id, self.actor, "analyze", run_id=run.run_id)
+            return info
+
+    def analyze_ml(
+        self,
+        case_id: str,
+        train: tuple[Path, ...],
+        calibration: tuple[Path, ...] = (),
+        config: MLConfig | None = None,
+    ) -> dict:
+        policy = config or MLConfig()
+        run = analysis.new_run(case_id, policy)
+        with self._change(case_id, "ml", run) as (db, _):
+            info = analysis.execute(db, run, policy, train, calibration)
+            repo.audit(db, case_id, self.actor, "ml", run_id=run.run_id)
             return info

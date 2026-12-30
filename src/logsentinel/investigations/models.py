@@ -41,3 +41,11 @@ class Investigation(Details):
     modified: str
     closed: str | None
     closed_by: str | None
+
+
+class Attempt(Frozen):
+    case_id: Identity
+    run_id: Identity
+    kind: Literal["rules", "ml"]
+    config_id: str
+    started: str
