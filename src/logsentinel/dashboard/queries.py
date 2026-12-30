@@ -6,7 +6,7 @@ from pathlib import Path
 from sqlite3 import Connection
 
 from logsentinel.correlation.models import Frozen
-from logsentinel.dashboard.demo import ACTOR
+from logsentinel.dashboard.demo import ACTOR, PRIMARY
 from logsentinel.detection.rules import GUIDANCE
 from logsentinel.investigations.models import Identity
 from logsentinel.storage.connection import StoreError, connect, transaction
@@ -20,6 +20,17 @@ class Scope(Frozen):
     @property
     def keys(self):
         return (self.case_id, self.run_id)
+
+
+def demo_case(path: Path):
+    with connect(path) as db:
+        row = db.execute(
+            "SELECT case_id FROM cases JOIN audit USING(case_id) "
+            "WHERE title=? AND actor=? AND action='create' "
+            "ORDER BY created DESC,case_id DESC LIMIT 1",
+            (PRIMARY, ACTOR),
+        ).fetchone()
+        return row[0] if row else None
 
 
 def synthetic(path: Path, cid: str) -> bool:

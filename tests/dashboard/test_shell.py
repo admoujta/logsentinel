@@ -124,7 +124,9 @@ def test_signal_views(seeded, monkeypatch):
     button(a, "Inspect finding").click().run()
     assert a.text_input[0].value
     go(a, "grid_view")
-    a.selectbox[1].select("LS-005").run()
+    a.selectbox[0].select("T1110.003").run()
+    assert not any(b.label == "Inspect incident" for b in a.button)
+    assert not a.error
     from logsentinel.dashboard import signals
 
     monkeypatch.setattr(signals, "available", lambda *args: False)
@@ -136,4 +138,132 @@ def test_signal_views(seeded, monkeypatch):
         assert a.text_input[0].value
     go(a, "folder_open")
     button(a, "Activate case").click().run()
+    assert not a.error
+
+
+def test_session_guards(monkeypatch, tmp_path):
+    import sqlite3
+
+    from logsentinel.storage.connection import status
+
+    db = tmp_path / "store.db"
+    status(db, initialize=True)
+    monkeypatch.setenv(SETTINGS, Workspace(db=db, port=8501).model_dump_json())
+    a = AppTest.from_file(str(PACKAGE / "app.py")).run()
+    assert "loopback" in a.error[0].value and not a.selectbox
+    a = start(monkeypatch, db, demo=True)
+    assert not a.session_state["active"]
+    with sqlite3.connect(db) as writer:
+        writer.execute("BEGIN EXCLUSIVE")
+        a.run()
+        assert a.error and str(tmp_path) not in a.error[0].value
+    assert not a.run().error
+    db.rename(tmp_path / "old.db")
+    assert "unavailable" in a.run().error[0].value
+    status(db, initialize=True)
+    assert "replaced" in a.run().error[0].value
+
+
+def test_older_selection_and_failed_attempt(monkeypatch, tmp_path):
+    from logsentinel.investigations.models import Details
+    from logsentinel.storage.connection import StoreError, status
+
+    db = tmp_path / "db.sqlite"
+    status(db, initialize=True)
+    svc = Cases(db)
+    cid = svc.create(Details(title="Old")).case_id
+    with pytest.raises(StoreError):
+        svc.analyze(cid)
+    rid = svc.search(Query(view="runs", case_id=cid))[0]["run_id"]
+    a = start(monkeypatch, db)
+    a.selectbox[0].select(cid).run()
+    a.selectbox[1].select(rid).run()
+    assert a.warning and not a.get("plotly_chart")
+    for n in range(50):
+        svc.create(Details(title=f"Other {n}"))
+        with pytest.raises(StoreError):
+            svc.analyze(cid)
+    a.run()
+    assert not a.error and a.selectbox[1].value == rid
+    go(a, "folder_open")
+    submit(a, "Apply transition")
+    submit(a, "Apply transition")
+    assert svc.show(cid).status == "RESOLVED"
+    go(a, "fingerprint")
+    assert not a.checkbox
+    go(a, "folder_open")
+    submit(a, "Apply transition")
+    assert svc.show(cid).status == "CLOSED"
+    submit(a, "Apply transition")
+    assert svc.show(cid).status == "IN_PROGRESS"
+
+
+def test_quiet_run_and_disabled_ml(monkeypatch, tmp_path):
+    from logsentinel.dashboard import workflows
+    from logsentinel.investigations.models import Details
+    from logsentinel.storage.connection import status
+    from logsentinel.synthetic import generate
+
+    db = tmp_path / "db.sqlite"
+    status(db, initialize=True)
+    svc = Cases(db)
+    cid = svc.create(Details(title="Empty alerts")).case_id
+    source = tmp_path / "safe.firewall"
+    generate(source, 4)
+    svc.import_source(cid, source)
+    rid = svc.analyze(cid)["run_id"]
+    a = start(monkeypatch, db, tmp_path)
+    a.selectbox[0].select(cid).run()
+    a.selectbox[1].select(rid).run()
+    assert not a.error and len(a.get("plotly_chart")) == 3
+    go(a, "grid_view")
+    go(a, "neurology")
+    assert a.info
+    monkeypatch.setattr(workflows, "available", lambda *args: False)
+    go(a, "folder_open")
+    assert a.info and not any("Authorize" in b.label for b in a.button)
+
+
+def test_authorized_ml(monkeypatch, tmp_path, seeded):
+    pytest.importorskip("sklearn")
+    from logsentinel.investigations.models import Details
+    from logsentinel.ml.config import MLConfig
+    from logsentinel.storage.connection import status
+
+    db = tmp_path / "db.sqlite"
+    status(db, initialize=True)
+    svc = Cases(db)
+    cid = svc.create(Details(title="ML study")).case_id
+    train = tmp_path / "train.jsonl"
+    valid = tmp_path / "valid.jsonl"
+    source = tmp_path / "edge.jsonl"
+    lines = (seeded / "baseline.jsonl").read_bytes().splitlines(keepends=True)
+    train.write_bytes(b"".join(lines[:9000]))
+    valid.write_bytes(b"".join(lines[9000:]))
+    # A single earlier deny is below the rule threshold.
+    data = (seeded / "edge-18-0.jsonl").read_bytes()
+    source.write_bytes(data.replace(b"firewall_allow", b"firewall_deny", 1))
+    svc.import_source(cid, source)
+    quiet = svc.analyze_ml(cid, (train,), (valid,), config=MLConfig(threshold=1.0))
+    a = start(monkeypatch, db, tmp_path)
+    a.selectbox[0].select(cid).run()
+    a.selectbox[1].select(quiet["run_id"]).run()
+    go(a, "neurology")
+    assert a.info
+    go(a, "folder_open")
+    for x in a.text_input:
+        if x.label.startswith("Training"):
+            x.input(train.name)
+        if x.label.startswith("Calibration"):
+            x.input(valid.name)
+    submit(a, "Authorize experimental ML")
+    assert a.success and len(svc.search(Query(view="runs", case_id=cid))) == 2
+    go(a, "neurology")
+    assert len(a.get("plotly_chart")) == 2
+
+    flagged = svc.analyze_ml(cid, (train,), (valid,), config=MLConfig(threshold=0.0))
+    button(a, "Refresh").click().run()
+    a.selectbox(key="run_" + cid).select(flagged["run_id"]).run()
+    assert len(a.get("plotly_chart")) == 2
+    assert not any(x.label == "Corroborating finding" for x in a.selectbox)
     assert not a.error

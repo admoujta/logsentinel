@@ -23,6 +23,7 @@ def test_isolated_launcher(tmp_path, monkeypatch):
     def run(argv, *, cwd, env, check):
         assert not check and argv[-1] == "9876" and "-I" in argv
         assert "STREAMLIT_SERVER_ADDRESS" not in env
+        assert json.loads(env[launcher.SETTINGS])["port"] == 9876
         assert json.loads(env[launcher.SETTINGS])["db"] == str(path)
         config = tomllib.loads((cwd / ".streamlit/config.toml").read_text())
         server = config["server"]
@@ -35,6 +36,7 @@ def test_isolated_launcher(tmp_path, monkeypatch):
     assert runner.invoke(app, args).exit_code == 0 and not path.exists()
     status(path, initialize=True)
     assert runner.invoke(app, args).exit_code == 0
+    assert runner.invoke(app, args[:-2]).exit_code == 0
     assert runner.invoke(app, [*args, "--port", "0"]).exit_code == 2
     assert runner.invoke(app, ["dashboard", "--db", "bad.log"]).exit_code == 2
     monkeypatch.setattr(launcher, "serve", lambda *args: 1)

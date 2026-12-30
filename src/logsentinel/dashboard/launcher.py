@@ -23,6 +23,7 @@ class Workspace(BaseModel):
     db: Path
     root: Path | None = None
     demo: bool = False
+    port: int | None = None
 
     def source(self, value: str) -> Path:
         if (
@@ -60,7 +61,7 @@ def serve(work: Workspace, port: int) -> int:
         (cfg / "config.toml").write_bytes((PACKAGE / "assets/config.toml").read_bytes())
         env = {k: v for k, v in os.environ.items() if not k.upper().startswith("STREAMLIT_")}
         env.update(HOME=str(cwd), USERPROFILE=str(cwd))
-        env[SETTINGS] = work.model_dump_json()
+        env[SETTINGS] = work.model_copy(update={"port": port}).model_dump_json()
         typer.echo(f"LogSentinel  http://127.0.0.1:{port}  ·  Ctrl+C to stop")
         return subprocess.run(
             [

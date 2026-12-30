@@ -9,7 +9,6 @@ import streamlit as st
 
 from logsentinel.dashboard import intelligence, queries, signals, workflows
 from logsentinel.dashboard.components import View, short, utc
-from logsentinel.dashboard.demo import PRIMARY
 from logsentinel.dashboard.launcher import PACKAGE, Workspace
 from logsentinel.dashboard.overview import overview
 from logsentinel.investigations.service import Cases
@@ -36,10 +35,7 @@ def choose(work, svc):
     initial = work.demo and "opened" not in ss
     ss.opened = True
     if initial:
-        for row in rows:
-            if row["title"] == PRIMARY and queries.synthetic(work.db, row["case_id"]):
-                ss.active = row["case_id"]
-                break
+        ss.active = queries.demo_case(work.db)
     if ss.get("active") and ss.active not in options:
         options[ss.active] = svc.show(ss.active).title + " · " + short(ss.active)
     cid = st.selectbox(
@@ -76,9 +72,24 @@ def choose(work, svc):
 
 def render(work: Workspace):
     ss = st.session_state
+    if (
+        work.port is not None
+        and st.context.headers.get("Origin") != f"http://127.0.0.1:{work.port}"
+    ):
+        st.error("Use the exact loopback URL printed by the launcher.")
+        return
     ss.update(ss.pop("pending", {}))
     st.html(PACKAGE / "assets/styles.css")
     ready = os.path.lexists(work.db)
+    if ready:
+        info = work.db.lstat()
+        identity = (info.st_dev, info.st_ino)
+        if ss.setdefault("identity", identity) != identity:
+            st.error("Database replaced. Close this tab and verify the workspace before reopening.")
+            return
+    elif "identity" in ss:
+        st.error("Database unavailable. Verify the workspace and reopen the session.")
+        return
     svc = Cases(work.db, "dashboard", root=work.root)
     with st.sidebar:
         data = b64encode((PACKAGE / "assets/logo.svg").read_bytes()).decode()
