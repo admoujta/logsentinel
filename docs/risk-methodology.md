@@ -70,3 +70,30 @@ With both context matches it becomes 82 (CRITICAL). A stand-alone high severity
 spray across five sampled accounts scores 30 + 0 + 12 + 0 = 42 (MEDIUM)
 without context. A severity is an input to priority. The default detectors
 emit at most high severity, so their theoretical ceiling is 90.
+
+## Scope and limits verified in review
+
+The default detector maximum is 78 with empty context lists, 84 with one
+matching dimension and 90 with both. Eight distinct failures followed by an
+off-hours success can realize these bounds. With weights 31/17/23/29 and
+both matches the ceiling is 92 after flooring. Severity alone can reach 75
+with a weight of 100. Zero severity weight and full contributions from the
+other factors can reach 100. Thresholds affect only the displayed band.
+
+A global context list is appropriate only within one trusted namespace.
+Correlation requires matching host and account. In contrast, the configured
+account label applies across all hosts, even when the host is absent.
+For example, listing `EXAMPLE\operator` does not match `operator` or
+`example\operator`. Listing `operator` applies to that exact name on every
+host in the case. No name implies privileges. Keep local identities with
+different scopes in separate runs. Review the label inventory for stale
+entries, aliases, shared services and reassignment before each run. The
+engine has no directory lookup or expiry check. An unknown flag indicates
+missing support for a context increment. It gives no assurance of safety.
+
+The largest per-source sample deliberately sacrifices some sensitivity.
+Five failures in one file and three different failures followed by a success
+in another yield 12 frequency points when grouped. A proven union of eight
+would yield 20. The same policy handles partly overlapping exports without
+assuming independence. Separate incidents may even share physical rows when
+overlapping windows cross a threshold again. Their scores are never additive.
