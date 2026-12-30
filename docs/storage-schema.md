@@ -119,3 +119,19 @@ Association predicates use EXISTS with bound parameters. Combined filters
 may scan more entries than a simple indexed lookup. Offset cost grows
 with depth. The service issues one SELECT for a result page after case
 validation, with no per-result queries.
+
+## Phase 7.1 physical layout
+
+The two SQL migrations and all keys remain byte-identical. Fresh stores
+request 16 KiB pages before the first transaction. This increases the local
+payload limit for WITHOUT ROWID records. Existing stores and snapshots retain
+their original page size. No automatic conversion or VACUUM runs. The page
+count limit is computed from the actual page size. The service caches at
+most three **expected** schema tuples keyed by packaged migration bytes.
+It still reads each live schema and migration ledger on every open.
+
+Risk pages with an offset select the ordered case, run and assessment keys
+first, then join on all three columns for only the requested payloads.
+Both orders use the same score and deterministic tie breakers. The unfiltered
+slice uses the covering risk_rank index. Complex filters can require extra
+lookups. This reduces overflow reads while leaving offset traversal linear.

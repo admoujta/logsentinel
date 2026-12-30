@@ -104,6 +104,9 @@ def connect(
             db.setconfig(sqlite3.SQLITE_DBCONFIG_ENABLE_FKEY, True)
             if not db.getconfig(sqlite3.SQLITE_DBCONFIG_ENABLE_FKEY):
                 raise StoreError("foreign_keys_unavailable")
+            if fresh and initialize:
+                # Keep typical WITHOUT ROWID snapshots in the B-tree, without a VACUUM.
+                db.execute("PRAGMA page_size=16384")
             db.execute("PRAGMA synchronous=FULL")
             db.execute("PRAGMA temp_store=MEMORY")
             if db.execute("PRAGMA journal_mode").fetchone()[0] != "delete":

@@ -131,6 +131,15 @@ def statement(query: Query) -> tuple[str, list]:
             raise StoreError("unsupported_filter")
         args.append(value)
     where = " WHERE " + " AND ".join(clauses) if clauses else ""
+    if query.view == "risk" and query.offset:
+        # Page over narrow keys first. Fetch large snapshots only for the requested slice.
+        return (
+            f"SELECT r.run_id,r.payload FROM (SELECT case_id,run_id,assessment_id,score "
+            f"FROM assessments t{where} ORDER BY {order} LIMIT ? OFFSET ?) k "
+            "JOIN assessments r USING(case_id,run_id,assessment_id) "
+            "ORDER BY k.score DESC,k.run_id,k.assessment_id",
+            [*args, query.limit, query.offset],
+        )
     return (
         f"SELECT {columns} FROM {table} t{where} ORDER BY {order} LIMIT ? OFFSET ?",
         [*args, query.limit, query.offset],
@@ -142,12 +151,11 @@ def page(db: Connection, query: Query) -> list[dict]:
     size = 0
     for row in db.execute(*statement(query)):
         item = dict(row)
+        size += sum(len(v.encode()) for v in item.values() if isinstance(v, str))
+        if size > 4 * 1024 * 1024:
+            raise StoreError("page_bytes")
         if "payload" in item:
-            raw = item.pop("payload")
-            size += len(raw.encode())
-            if size > 4 * 1024 * 1024:
-                raise StoreError("page_bytes")
-            item["result"] = json.loads(raw)
+            item["result"] = json.loads(item.pop("payload"))
         rows.append(item)
     return rows
 

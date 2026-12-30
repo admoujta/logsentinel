@@ -78,8 +78,8 @@ There is no automatic retry or result reuse.
 ## Stored reads
 
 Use Cases.search with a validated Query. Pages default to 25 rows,
-accept 1–100 with offsets 0–2,000,000 and cap serialized result payloads
-at 4 MiB per page. Use smaller pages for large explanations. Fixed order
+accept 1–100 with offsets 0–2,000,000 and cap stored UTF-8 text across all selected
+columns at 4 MiB per page before JSON decoding. Use smaller pages for large explanations. Fixed order
 includes unique tie breakers. A page has one read transaction. Concurrent
 inserts can shift offsets between requests, so use a fixed run for review.
 Digest and incident membership filters use case-scoped association queries.
@@ -176,7 +176,8 @@ window for substitution. They cannot prevent an owner from racing SQLite.
 ## Initialization and migrations
 
 Choose a private local POSIX directory owned by the operator. The filename
-must end in .db, .sqlite, .sqlite3 or .backup. New folders use mode 0700,
+must end in .db, .sqlite, .sqlite3 or .backup. New databases use 16 KiB pages. Existing layouts
+are preserved without automatic rewriting. New folders use mode 0700,
 new files 0600 subject to umask. Existing stores must be regular, personally
 owned, single-link files with no group or other access. Keep all ancestors
 trusted. The direct parent must have no group or world write permissions.
