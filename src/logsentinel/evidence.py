@@ -2,6 +2,7 @@
 
 import hashlib
 import os
+import re
 import stat
 from collections.abc import Iterator
 from contextlib import contextmanager, suppress
@@ -22,7 +23,7 @@ class Limits:
     record_bytes: int = 64 * 1024
 
     def __post_init__(self) -> None:
-        if self.file_bytes < 1 or self.record_bytes < 1:
+        if any(type(n) is not int or n < 1 for n in (self.file_bytes, self.record_bytes)):
             raise IngestionError("invalid_limits")
 
 
@@ -31,12 +32,19 @@ def _parent(path: Path, *, create: bool = False) -> Iterator[int]:
     """Walk from a trusted root or cwd, refusing links at every component."""
     if os.name != "posix" or not hasattr(os, "O_NOFOLLOW"):
         raise IngestionError("unsupported_platform")
-    if not path.name or ".." in path.parts or path.anchor == "//" or "\0" in str(path):
+    if (
+        not path.name
+        or ".." in path.parts
+        or path.anchor == "//"
+        or "\0" in str(path)
+        or re.match(r"^[A-Za-z][A-Za-z0-9+.\-]*:", str(path))
+    ):
         raise IngestionError("unsafe_path")
     flags = os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY
     fd = os.open(path.anchor or ".", flags)
     try:
-        for part in path.parent.parts[1:] if path.anchor else path.parent.parts:
+        parts = path.parent.parts
+        for part in parts[1:] if path.anchor else parts:
             if create:
                 with suppress(FileExistsError):
                     os.mkdir(part, 0o700, dir_fd=fd)

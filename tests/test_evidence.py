@@ -1,5 +1,6 @@
 import hashlib
 import os
+from pathlib import Path
 
 import pytest
 
@@ -64,3 +65,39 @@ def test_limits_and_output(tmp_path):
     ):
         pytest.fail("oversize file accepted")
     assert path.read_bytes() == b"abc"
+
+
+def test_reject_uri_before_creating_directories(tmp_path, monkeypatch):
+
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(IngestionError, match="unsafe_path"), new_file(Path("file:///demo.jsonl")):
+        pytest.fail("URI accepted")
+    assert not list(tmp_path.iterdir())
+
+
+def test_parent_replaced_after_read(tmp_path):
+    directory = tmp_path / "original"
+    directory.mkdir()
+    path = directory / "demo"
+    path.write_bytes(b"same")
+    with pytest.raises(IngestionError, match="source_changed"), evidence(path, Limits()) as source:
+        assert list(source.chunks) == [b"same"]
+        directory.rename(tmp_path / "moved")
+        directory.mkdir()
+        path.write_bytes(b"same")
+
+
+def test_substitution_at_open(tmp_path, monkeypatch):
+    path = tmp_path / "source"
+    path.write_bytes(b"demo")
+    original_open = os.open
+
+    def replace_at_open(name, flags, **kwargs):
+        if name == "source":
+            path.rename(tmp_path / "original")
+            path.write_bytes(b"demo")
+        return original_open(name, flags, **kwargs)
+
+    monkeypatch.setattr(os, "open", replace_at_open)
+    with pytest.raises(IngestionError, match="source_changed"), evidence(path, Limits()):
+        pytest.fail("substituted source accepted")
