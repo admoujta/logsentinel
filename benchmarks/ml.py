@@ -1,5 +1,6 @@
 """Benchmark the full installed ML command. Run from the repository root."""
 
+import argparse
 import json
 import os
 import re
@@ -18,6 +19,8 @@ from logsentinel.synthetic import generate
 
 
 def trial(args: list[str], paths: list[Path], originals: list[str]):
+    if originals != [digest(p) for p in paths]:
+        raise RuntimeError("changed source before trial")
     with tempfile.TemporaryFile() as out:
         start = perf_counter()
         pid = os.posix_spawnp(
@@ -47,7 +50,7 @@ def trial(args: list[str], paths: list[Path], originals: list[str]):
     return (elapsed, *map(float, times.groups())), peak, tuple(map(int, counts.groups()))
 
 
-def benchmark(train: Path, calibration: Path, case: list[Path], events: int):
+def benchmark(train: Path, calibration: Path, case: list[Path], events: int, svm: bool):
     paths = [train, calibration, *case]
     originals = [digest(p) for p in paths]
     args = [
@@ -59,6 +62,8 @@ def benchmark(train: Path, calibration: Path, case: list[Path], events: int):
         "--calibration-input",
         str(calibration),
     ]
+    if svm:
+        args.extend(["--config", "configs/ml-svm.toml"])
     for path in case:
         args.extend(["--input", str(path)])
     trials = [trial(args, paths, originals) for _ in range(3)]
@@ -103,24 +108,27 @@ def benchmark(train: Path, calibration: Path, case: list[Path], events: int):
     )
 
 
-def run(root: Path):
+def run(root: Path, svm: bool = False):
     train, calibration = root / "train.jsonl", root / "calibration.jsonl"
     write(train, "training")
     write(calibration, "calibration")
     for n in (10000, 100000):
         path = root / f"{n}.jsonl"
         generate(path, n, 42)
-        benchmark(train, calibration, [path], n)
+        benchmark(train, calibration, [path], n, svm)
     a, b, many = (root / f"{name}.jsonl" for name in ("failed", "success", "many"))
     entities(a, 2000, failures=True)
     entities(b, 2000)
-    benchmark(train, calibration, [a, b], 12000)
+    benchmark(train, calibration, [a, b], 12000, svm)
     entities(many, 10000)
-    benchmark(train, calibration, [many], 10000)
+    benchmark(train, calibration, [many], 10000, svm)
 
 
 if __name__ == "__main__":
     if sys.platform not in ("darwin", "linux"):
         raise SystemExit("RSS conversion requires macOS or Linux")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--svm", action="store_true")
+    options = parser.parse_args()
     with tempfile.TemporaryDirectory() as directory:
-        run(Path(directory).resolve())
+        run(Path(directory).resolve(), options.svm)
