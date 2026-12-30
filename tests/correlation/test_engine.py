@@ -137,3 +137,34 @@ def test_duplicates_cost_work_and_zero_findings(tmp_path):
     other = tmp_path / "empty.firewall"
     generate(other, 1)
     assert correlate([other]).total_findings == 0
+
+
+@pytest.mark.parametrize("defect", ["digest", "ordinal", "rejections"])
+def test_analysis_boundary(inputs, monkeypatch, defect):
+    actual = engine.analyze
+
+    def inject(path, **kwargs):
+        result = actual(path, **kwargs)
+        if path != inputs[1]:
+            return result
+        if defect == "rejections":
+            return replace(result, rejected=1)
+        fields = (
+            {"evidence_sha256": "f" * 64}
+            if defect == "digest"
+            else {"record_references": (result.accepted + 1,)}
+        )
+        return replace(result, findings=(result.findings[0].model_copy(update=fields),))
+
+    monkeypatch.setattr(engine, "analyze", inject)
+    with pytest.raises(IncompleteAnalysis, match="invalid_provenance|incomplete_source"):
+        correlate(inputs)
+
+
+def test_input_iterable_has_bounded_lookahead(inputs):
+    def paths():
+        yield from inputs
+        pytest.fail("read beyond the first excess path")
+
+    with pytest.raises(IncompleteAnalysis, match="input_count"):
+        correlate(paths(), config=CorrelationConfig(max_files=1))

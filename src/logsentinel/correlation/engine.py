@@ -1,8 +1,9 @@
 """Publish a case only after every input passes analysis and final verification."""
 
-from collections.abc import Sequence
+from collections.abc import Iterable
 from contextlib import ExitStack
 from dataclasses import dataclass
+from itertools import islice
 from pathlib import Path
 
 from logsentinel.correlation.config import CorrelationConfig
@@ -28,11 +29,11 @@ class CorrelationResult:
 
 
 def correlate(
-    paths: Sequence[Path], *, config: CorrelationConfig | None = None
+    paths: Iterable[Path], *, config: CorrelationConfig | None = None
 ) -> CorrelationResult:
     """Analyze every import, including copies. Only unique evidence contributes leads."""
     cfg = config or CorrelationConfig()
-    paths = tuple(paths)
+    paths = tuple(islice(paths, cfg.max_files + 1))
     if not 1 <= len(paths) <= cfg.max_files:
         raise IncompleteAnalysis("input_count")
     try:
@@ -59,6 +60,13 @@ def correlate(
                 result = analyze(path, config=rules, limits=limits)
                 if result.sha256 != source.sha256:
                     raise IngestionError("source_changed")
+                if result.rejected or result.accepted < 1:
+                    raise IncompleteAnalysis("incomplete_source")
+                if any(
+                    f.evidence_sha256 != source.sha256 or max(f.record_references) > result.accepted
+                    for f in result.findings
+                ):
+                    raise IncompleteAnalysis("invalid_provenance")
                 remaining_events -= result.accepted
                 remaining_findings -= len(result.findings)
                 if remaining_findings < 0:
