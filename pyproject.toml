@@ -31,3 +31,6 @@ select = ["E", "F", "I", "B", "UP", "SIM"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "--strict-config --strict-markers --import-mode=importlib"
+
+[project.scripts]
+logsentinel = "logsentinel.cli:app"
