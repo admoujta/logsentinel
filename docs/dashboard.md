@@ -170,7 +170,9 @@ its newest attempt. Normal startup makes no selection.
 
 - Use **Refresh** after external changes. Sidebar shortcuts cover 50 recent
   cases or attempts, with older selections available from the directory or
-  history. Each page has at most 15 rows plus a lookahead. Source inventory is
+  history. If a selected case or run disappears, the sidebar warns you and
+  clears that selection. Choose another entry to resume review.
+  Each page has at most 15 rows plus a lookahead. Source inventory is
   capped at the 32-source case limit. Run history exposes full IDs. Clear filters
   after changing scope if a view is empty.
 - Use Tab and Shift+Tab to move focus, Enter or Space to activate controls,

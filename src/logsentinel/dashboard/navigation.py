@@ -12,6 +12,7 @@ from logsentinel.dashboard.components import View, short, utc
 from logsentinel.dashboard.launcher import PACKAGE, Workspace
 from logsentinel.dashboard.overview import overview
 from logsentinel.investigations.service import Cases
+from logsentinel.storage.connection import StoreError
 from logsentinel.storage.queries import Query
 
 PAGES = {
@@ -37,7 +38,13 @@ def choose(work, svc):
     if initial:
         ss.active = queries.demo_case(work.db)
     if ss.get("active") and ss.active not in options:
-        options[ss.active] = svc.show(ss.active).title + " · " + short(ss.active)
+        try:
+            options[ss.active] = svc.show(ss.active).title + " · " + short(ss.active)
+        except StoreError as exc:
+            if str(exc) != "case_not_found":
+                raise
+            ss.active = None
+            st.warning("The selected investigation is no longer available.")
     cid = st.selectbox(
         "Investigation",
         list(options),
@@ -55,7 +62,12 @@ def choose(work, svc):
         if initial and runs:
             ss[key] = runs[0]["run_id"]
         if ss.get(key) and ss[key] not in choices:
-            choices[ss[key]] = svc.search(Query(view="runs", case_id=cid, run_id=ss[key]))[0]
+            matches = svc.search(Query(view="runs", case_id=cid, run_id=ss[key]))
+            if matches:
+                choices[ss[key]] = matches[0]
+            else:
+                ss[key] = None
+                st.warning("The selected run is no longer available in this investigation.")
         rid = st.selectbox(
             "Analysis run",
             list(choices),

@@ -316,3 +316,86 @@ def test_zero_anomalies_after_run_change(tmp_path, seeded, monkeypatch):
     assert any("No stored anomalies" in msg.value for msg in a.info)
     assert not any(s.label == "Inspect flagged window" for s in a.selectbox)
     assert not any(b.label == "Inspect finding" for b in a.button)
+
+
+def test_missing_run_then_case_after_restore(tmp_path, monkeypatch):
+    import sqlite3
+    from contextlib import closing
+
+    from logsentinel.investigations.models import Details
+    from logsentinel.storage.connection import backup, status
+    from logsentinel.synthetic import generate
+
+    db = tmp_path / "workspace.db"
+    status(db, initialize=True)
+    empty = tmp_path / "empty.backup"
+    before_run = tmp_path / "case.backup"
+    backup(db, empty)
+    svc = Cases(db)
+    cid = svc.create(Details(title="Previous snapshot")).case_id
+    source = tmp_path / "sample.jsonl"
+    generate(source, 48)
+    svc.import_source(cid, source)
+    backup(db, before_run)
+    rid = svc.analyze(cid)["run_id"]
+    a = start(monkeypatch, db)
+    a.selectbox(key="active").select(cid).run()
+    a.selectbox(key="run_" + cid).select(rid).run()
+    go(a, "hub")
+    assert button(a, "Inspect finding")
+
+    # Simulate in-place loss of selected rows without replacing the database inode.
+    for snapshot, key in [(before_run, "run_" + cid), (empty, "active")]:
+        with closing(sqlite3.connect(snapshot)) as src, closing(sqlite3.connect(db)) as dst:
+            src.backup(dst)
+        a.run()
+        assert not a.error and not a.exception and a.info
+        assert any("no longer available" in msg.value for msg in a.warning)
+        assert a.selectbox(key=key).value is None
+        assert not any(b.label == "Inspect finding" for b in a.button)
+        assert not a.run().error
+
+
+def test_scope_change_and_invalidated_drilldowns(seeded, monkeypatch):
+    db = seeded / "demo.db"
+    svc = Cases(db)
+    a = start(monkeypatch, db, demo=True)
+    go(a, "grid_view")
+    a.button(key="next_findings").click().run()
+    previous = a.selectbox[2].value
+
+    cid = svc.search(Query(view="cases"))[1]["case_id"]
+    a.selectbox(key="active").select(cid).run()
+    assert a.info and not any(b.label == "Inspect finding" for b in a.button)
+    rid = svc.search(Query(view="runs", case_id=cid))[0]["run_id"]
+    a.selectbox(key="run_" + cid).select(rid).run()
+    assert not a.error and a.session_state["offset_findings"][1] == 0
+    fid = a.selectbox[2].value
+    assert fid != previous
+    assert svc.search(Query(view="findings", case_id=cid, run_id=rid, finding_id=fid))
+    button(a, "Inspect incident").click().run()
+    assert fid in a.selectbox[1].options
+    a.text_input[0].input("0" * 64).run()
+    assert not a.error and not any(b.label == "Inspect finding" for b in a.button)
+
+    go(a, "grid_view")
+    button(a, "Inspect finding").click().run()
+    assert a.text_input[0].value == fid
+    a.selectbox[0].select("critical").run()
+    assert not a.error and not any(s.label == "Inspect finding" for s in a.selectbox)
+
+
+def test_failed_case_lookup_does_not_clear_selection_as_missing(seeded, monkeypatch):
+    from logsentinel.storage.connection import StoreError
+
+    a = start(monkeypatch, seeded / "demo.db", demo=True)
+    # Opening an ID outside the sidebar list requires a separate storage lookup.
+    a.session_state["pending"] = {"active": "0" * 32}
+
+    def unavailable(self, case_id):
+        raise StoreError("database_locked")
+
+    monkeypatch.setattr(Cases, "show", unavailable)
+    a.run()
+    assert a.error and not a.warning
+    assert not a.get("plotly_chart")
