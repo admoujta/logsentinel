@@ -22,7 +22,25 @@ class IncompleteAnalysis(Exception):
 @dataclass(frozen=True, slots=True)
 class Observation:
     ordinal: int
-    event: SecurityEvent
+    timestamp: datetime
+    action: str
+    outcome: str
+    source_ip: str | None
+    user: str | None
+    host: str | None
+
+    @classmethod
+    def capture(cls, ordinal: int, event: SecurityEvent) -> "Observation":
+        """Keep only rule inputs. Embedded source claims never enter detection."""
+        return cls(
+            ordinal,
+            event.timestamp,
+            event.action,
+            event.outcome,
+            str(event.source_ip) if event.source_ip else None,
+            event.user,
+            event.host,
+        )
 
 
 Key = tuple[str | None, ...]
@@ -50,14 +68,14 @@ class Windows:
 
     def advance(self, now: datetime) -> None:
         for rule, queue in self.queues.items():
-            while queue and now - queue[0][1].event.timestamp > self.spans[rule]:
+            while queue and now - queue[0][1].timestamp > self.spans[rule]:
                 key, old = queue.popleft()
                 group = self.groups.get(key)
                 # A successful login may already have consumed this sequence.
                 if group is None or group.records[0] is not old:
                     continue
                 group.records.popleft()
-                user = old.event.user
+                user = old.user
                 if user and group.latest.get(user) is old:
                     del group.latest[user]
                 if not group.records:
@@ -79,7 +97,7 @@ class Windows:
         self.queues[rule].append((index, item))
         group.records.append(item)
         if rule == "LS-002":
-            user = item.event.user
+            user = item.user
             if user is None:
                 raise ValueError("spray requires an account")
             before = len(group.latest)

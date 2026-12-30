@@ -84,3 +84,20 @@ def test_zero_findings(tmp_path):
     generate(path, 2)
     result = runner.invoke(app, ["analyze", "--input", str(path), "--json"])
     assert json.loads(result.stdout)["findings"] == []
+
+
+def test_human_summary_does_not_render_untrusted_fields(tmp_path):
+    path = tmp_path / "test.jsonl"
+    path.write_text(
+        json.dumps(
+            {
+                "action": "login",
+                "timestamp": "2026-02-01T02:00:00Z",
+                "outcome": "success",
+                "user": "[red]private-label",
+            }
+        )
+    )
+    result = runner.invoke(app, ["analyze", "--input", str(path)])
+    assert result.exit_code == 0 and "LS-004" in result.stdout
+    assert "private-label" not in result.stdout

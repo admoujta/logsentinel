@@ -12,7 +12,7 @@ IP = "2001:db8::2"
 
 
 def row(n, *, seconds=None, action="login", user="alice", ip=IP, host="demo", outcome="failure"):
-    return Observation(
+    return Observation.capture(
         n,
         SecurityEvent(
             source_id="untrusted",

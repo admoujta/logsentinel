@@ -48,3 +48,10 @@ def test_reject_offset_in_wall_clock(tmp_path):
     path.write_text('[LS-004]\nstart="08:00+01:00"')
     with pytest.raises(IngestionError):
         load_config(path)
+
+
+def test_config_requires_table():
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError):
+        DetectionConfig.model_validate([])

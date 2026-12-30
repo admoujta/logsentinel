@@ -38,7 +38,7 @@ def analyze(
     def stage(ordinal: int, event: SecurityEvent) -> None:
         if len(rows) >= cfg.max_events:
             raise IncompleteAnalysis("max_events")
-        rows.append(Observation(ordinal, event))
+        rows.append(Observation.capture(ordinal, event))
 
     try:
         summary = ingest(path, fmt=fmt, limits=limits, on_event=stage)
@@ -46,13 +46,13 @@ def analyze(
             raise IncompleteAnalysis("rejected_records", summary.accepted, summary.rejected)
         if len(rows) != summary.accepted:
             raise IncompleteAnalysis("partial_replay")
-        rows.sort(key=lambda item: (item.event.timestamp, item.ordinal))
+        rows.sort(key=lambda item: (item.timestamp, item.ordinal), reverse=True)
         detector = Detector(cfg, summary.sha256)
         previous = None
         seen = set()
         duplicates = 0
-        for item in rows:
-            event = item.event
+        while rows:
+            event = rows.pop()
             if event.timestamp != previous:
                 seen.clear()
                 previous = event.timestamp
@@ -61,7 +61,7 @@ def analyze(
                 duplicates += 1
                 continue
             seen.add(signature)
-            detector.process(item)
+            detector.process(event)
         return Analysis(
             summary.sha256,
             summary.format,

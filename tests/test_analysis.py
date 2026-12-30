@@ -114,3 +114,9 @@ def test_replay_failure_never_reaches_rules(tmp_path, monkeypatch, failure):
     expected = IncompleteAnalysis if failure == "partial" else IngestionError
     with pytest.raises(expected):
         analyze(path)
+
+
+def test_timezone_range_fails_closed(tmp_path):
+    path = source(tmp_path, [login(1, outcome="success", timestamp="9999-12-31T23:59:59Z")])
+    with pytest.raises(IncompleteAnalysis, match="local_time_range"):
+        analyze(path, config=DetectionConfig.model_validate({"LS-004": {"timezone": "Asia/Tokyo"}}))

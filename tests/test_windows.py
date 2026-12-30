@@ -18,14 +18,14 @@ def item(second, user="demo"):
         action="login",
         user=user,
     )
-    return Observation(second + 1, event)
+    return Observation.capture(second + 1, event)
 
 
 def test_inclusive_and_rearm():
     windows = Windows(1)
     for sec, expected in [(0, False), (60, True), (60, False), (121, False), (122, True)]:
         row = item(sec)
-        windows.advance(row.event.timestamp)
+        windows.advance(row.timestamp)
         _, crossed = windows.record("LS-001", RULE, ("a",), row)
         assert crossed is expected
     with pytest.raises(IncompleteAnalysis, match="max_groups"):
@@ -44,10 +44,10 @@ def test_latest_distinct_expiry_and_sampling():
         (111, "c", True),
     ]:
         row = item(sec, user)
-        windows.advance(row.event.timestamp)
+        windows.advance(row.timestamp)
         group, flag = windows.record("LS-002", RULE, ("ip",), row)
         assert flag == cross
-    assert [x.event.user for x in group.sample(row, 10)] == ["b", "c"]
+    assert [x.user for x in group.sample(row, 10)] == ["b", "c"]
     assert group.sample(row, 1) == (row,)
 
 
@@ -58,3 +58,14 @@ def test_consumed_history_cannot_expire_new_group():
     windows.record("LS-003", RULE, ("ip",), item(60))
     windows.advance(START + timedelta(seconds=61))
     assert len(windows.consume(("ip",)).records) == 1
+
+
+def test_no_embedded_provenance_in_staging():
+    observed = item(1)
+    assert observed.ordinal == 2
+    assert not hasattr(observed, "source_id") and not hasattr(observed, "record_number")
+
+
+def test_distinct_bucket_requires_account():
+    with pytest.raises(ValueError, match="account"):
+        Windows(1).record("LS-002", RULE, ("demo",), item(0, None))

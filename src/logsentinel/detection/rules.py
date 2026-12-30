@@ -92,13 +92,11 @@ class Detector:
                 title=guide.title,
                 description=guide.description,
                 severity=settings.severity,
-                first_observed=first.event.timestamp,
-                last_observed=trigger.event.timestamp,
-                source_ips=tuple(
-                    sorted({str(o.event.source_ip) for o in sample if o.event.source_ip})
-                ),
-                usernames=tuple(sorted({o.event.user for o in sample if o.event.user})),
-                hosts=tuple(sorted({o.event.host for o in sample if o.event.host})),
+                first_observed=first.timestamp,
+                last_observed=trigger.timestamp,
+                source_ips=tuple(sorted({o.source_ip for o in sample if o.source_ip})),
+                usernames=tuple(sorted({o.user for o in sample if o.user})),
+                hosts=tuple(sorted({o.host for o in sample if o.host})),
                 evidence_sha256=self.digest,
                 record_references=tuple(o.ordinal for o in sample),
                 observed_count=observed,
@@ -132,7 +130,7 @@ class Detector:
     def _off_hours(self, item: Observation) -> None:
         hours = self.config.hours
         try:
-            local = item.event.timestamp.astimezone(self.zone)
+            local = item.timestamp.astimezone(self.zone)
         except OverflowError:
             raise IncompleteAnalysis("local_time_range") from None
         clock = local.strftime("%H:%M")
@@ -155,7 +153,7 @@ class Detector:
 
     def _sequence(self, item: Observation, ip: str) -> None:
         rule = self.config.recovery
-        event = item.event
+        event = item
         if not rule.enabled or not event.user or not event.host:
             return
         key = (ip, event.user, event.host)
@@ -174,14 +172,14 @@ class Detector:
                 )
 
     def process(self, item: Observation) -> None:
-        event = item.event
+        event = item
         self.windows.advance(event.timestamp)
         cfg = self.config
         if cfg.hours.enabled and event.action in AUTH and event.outcome == "success":
             self._off_hours(item)
         if not event.source_ip:
             return
-        ip = str(event.source_ip)
+        ip = event.source_ip
         if event.action == "firewall_deny" and cfg.firewall.enabled:
             self._count("LS-006", cfg.firewall, (ip,), item)
         if event.action not in AUTH:
