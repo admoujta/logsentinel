@@ -1,0 +1,42 @@
+[theme]
+base = "dark"
+primaryColor = "#22d3ee"
+backgroundColor = "#0b1120"
+secondaryBackgroundColor = "#111c30"
+textColor = "#e7effa"
+borderColor = "#25354d"
+showWidgetBorder = true
+baseRadius = "0.55rem"
+[theme.sidebar]
+backgroundColor = "#0e182a"
+secondaryBackgroundColor = "#16243a"
+
+[browser]
+gatherUsageStats = false
+serverAddress = "127.0.0.1"
+
+[server]
+address = "127.0.0.1"
+allowedHosts = ["127.0.0.1"]
+headless = true
+enableAgentApi = false
+showEmailPrompt = false
+fileWatcherType = "none"
+enableCORS = true
+enableXsrfProtection = true
+xsrfCookieSameSite = "strict"
+enableStaticServing = false
+maxUploadSize = 1
+maxMessageSize = 12
+disconnectedSessionTTL = 30
+
+[client]
+toolbarMode = "minimal"
+showErrorDetails = "none"
+showErrorLinks = false
+showSidebarNavigation = false
+disableDataExport = true
+
+[runner]
+fastReruns = false
+magicEnabled = false
