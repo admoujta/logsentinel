@@ -17,7 +17,7 @@ accumulator as a publication API.
    No detection runs inside the callback. Embedded source IDs and record numbers
    are untrusted and never enter the observation buffer.
 3. Require the replay to return successfully, zero rejected records and exactly
-   one staged row per accepted record. Abort on interruption or mismatch. A
+   one staged row per accepted record in contiguous physical ordinal order. Abort on interruption or mismatch. A
    changed source cannot publish a partial summary. The buffer is cleared on exit.
 4. Sort by UTC instant and physical ordinal. At each instant keep the earliest
    ordinal for each identical action, outcome, normalized IP, user and host.

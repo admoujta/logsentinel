@@ -44,7 +44,11 @@ def analyze(
         summary = ingest(path, fmt=fmt, limits=limits, on_event=stage)
         if summary.rejected:
             raise IncompleteAnalysis("rejected_records", summary.accepted, summary.rejected)
-        if len(rows) != summary.accepted:
+        # With zero rejected records, every physical ordinal must occur once,
+        # in input order. Equal counts alone cannot establish full delivery.
+        if len(rows) != summary.accepted or any(
+            item.ordinal != index for index, item in enumerate(rows, start=1)
+        ):
             raise IncompleteAnalysis("partial_replay")
         rows.sort(key=lambda item: (item.timestamp, item.ordinal), reverse=True)
         detector = Detector(cfg, summary.sha256)
