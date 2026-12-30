@@ -2,6 +2,8 @@
 
 import json
 from collections import Counter
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import asdict
 from importlib.metadata import version
 from pathlib import Path
@@ -18,6 +20,8 @@ from logsentinel.detection.windows import IncompleteAnalysis
 from logsentinel.evidence import IngestionError, Limits
 from logsentinel.ingestion import DEFAULT_LIMITS, ingest
 from logsentinel.parsers import Format
+from logsentinel.risk.config import load_config as load_risk_config
+from logsentinel.risk.engine import RiskResult, assess
 from logsentinel.synthetic import MAX_ROWS, generate
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
@@ -245,9 +249,15 @@ def correlate_command(
 ) -> None:
     """Group verified authentication leads for human review."""
     start = perf_counter()
-    try:
+    with _case_errors(start, "correlation_output_error"):
         result = correlate(paths, config=load_correlation_config(config) if config else None)
         _show_correlation(result, perf_counter() - start, machine)
+
+
+@contextmanager
+def _case_errors(start: float, fallback: str) -> Iterator[None]:
+    try:
+        yield
     except (
         IngestionError,
         IncompleteAnalysis,
@@ -264,7 +274,7 @@ def correlate_command(
         elif isinstance(exc, KeyboardInterrupt):
             code = "interrupted"
         else:
-            code = "correlation_output_error"
+            code = fallback
         typer.echo(
             json.dumps(
                 {
@@ -276,3 +286,80 @@ def correlate_command(
             err=True,
         )
         raise typer.Exit(1 if code == "rejected_records" else 2) from None
+
+
+def _show_risk(result: RiskResult, elapsed: float, machine: bool) -> None:
+    items = result.assessments
+    distribution = dict.fromkeys(("LOW", "MEDIUM", "HIGH", "CRITICAL"), 0)
+    for item in items:
+        distribution[item.classification] += 1
+    count = len(result.evidence_digests)
+    if machine:
+        summary = dict(
+            verified_evidence=count,
+            evidence_digests=result.evidence_digests,
+            formats=result.formats,
+            repeated_imports=result.repeated_imports,
+            events=result.events,
+            total_findings=result.total_findings,
+            incident_count=result.incident_count,
+            uncorrelated_findings=result.uncorrelated_findings,
+            policy_id=result.policy_id,
+            total_assessments=len(items),
+            risk_distribution=distribution,
+            duration_seconds=round(elapsed, 6),
+        )
+        typer.echo(json.dumps(summary)[:-1] + ', "assessments": [', nl=False)
+        for index, item in enumerate(items):
+            encoded = json.dumps(item.model_dump(mode="json"), ensure_ascii=True)
+            typer.echo((", " if index else "") + encoded, nl=False)
+        typer.echo('], "complete": true}')
+        return
+
+    sources = {digest: i for i, digest in enumerate(result.evidence_digests, 1)}
+    typer.echo(f"Verified evidence {count}  Repeated imports {result.repeated_imports}")
+    typer.echo(
+        f"Events {result.events}  Findings {result.total_findings}  "
+        f"Incidents {result.incident_count}  Uncorrelated {result.uncorrelated_findings}"
+    )
+    typer.echo(
+        f"Assessments {len(items)}  " + "  ".join(f"{k} {v}" for k, v in distribution.items())
+    )
+    visible = list(enumerate(items[:20], 1))
+    urgent = [
+        (rank, item)
+        for rank, item in enumerate(items, 1)
+        if item.subject_type == "finding" and item.severities[0] in ("high", "critical")
+    ]
+    if urgent:
+        typer.echo(f"Uncorrelated high or critical severity findings {len(urgent)}")
+        if urgent[0][0] > 20:
+            visible.append(urgent[0])
+    for index, item in visible:
+        typer.echo(
+            f"{index}. {item.classification} {item.score}/100  {item.subject_type}  "
+            + ", ".join(item.rule_ids)
+        )
+        for name, factor in item.factors:
+            typer.echo(f"  {name} +{factor.points}/{factor.maximum}  {factor.explanation}")
+        records = " ".join(f"S{sources[r.sha256]}#{r.ordinal}" for r in item.references)
+        typer.echo(f"  Records {records}")
+        typer.echo("  Review  " + " ".join(item.recommendations))
+    if len(items) > len(visible):
+        typer.echo(f"Showing {len(visible)} of {len(items)}. Use --json for all assessments.")
+    typer.echo(f"Complete  |  {elapsed:.3f} s  |  Human review required")
+
+
+@app.command("risk")
+def risk_command(
+    paths: Annotated[list[Path], typer.Option("--input", help="Repeat for each local file.")],
+    config: Annotated[Path | None, typer.Option("--config", help="Risk TOML settings.")] = None,
+    machine: Annotated[
+        bool, typer.Option("--json", help="Emit all assessments and evidence references.")
+    ] = False,
+) -> None:
+    """Prioritize incidents and unmatched findings for investigation."""
+    start = perf_counter()
+    with _case_errors(start, "risk_output_error"):
+        result = assess(paths, config=load_risk_config(config) if config else None)
+        _show_risk(result, perf_counter() - start, machine)

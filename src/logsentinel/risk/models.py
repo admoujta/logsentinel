@@ -6,7 +6,7 @@ from typing import Literal, Self
 from pydantic import Field, computed_field, model_validator
 
 from logsentinel.correlation.models import EvidenceReference, Frozen
-from logsentinel.detection.models import Digest, RuleId
+from logsentinel.detection.models import Digest, RuleId, Severity
 from logsentinel.events import Label
 from logsentinel.risk.config import Band, Points, Thresholds
 
@@ -45,6 +45,7 @@ class RiskAssessment(Frozen):
     subject_id: Digest
     finding_ids: tuple[Digest, ...] = Field(min_length=1, max_length=3)
     rule_ids: tuple[RuleId, ...] = Field(min_length=1, max_length=3)
+    severities: tuple[Severity, ...] = Field(min_length=1, max_length=3)
     factors: Factors
     thresholds: Thresholds
     references: tuple[EvidenceReference, ...] = Field(min_length=1, max_length=300)
@@ -58,6 +59,7 @@ class RiskAssessment(Frozen):
         if (
             len(ids) != len(set(ids))
             or len(ids) != len(self.rule_ids)
+            or len(ids) != len(self.severities)
             or len(set(self.references)) != len(self.references)
             or len(set(self.missing_context)) != len(self.missing_context)
             or (self.subject_type == "finding" and ids != (self.subject_id,))

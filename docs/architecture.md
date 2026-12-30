@@ -1,6 +1,6 @@
 # Architecture
 
-Phase 4 keeps one installable package under `src/logsentinel`. Typer handles
+Phase 5 keeps one installable package under `src/logsentinel`. Typer handles
 arguments and exit codes in `cli.py`. The ingestion service works independently
 of the CLI, so future interfaces can share validation and provenance rules.
 
@@ -72,6 +72,16 @@ The [correlation engine](correlation-engine.md) owns the multi-file lifetime.
 Its strategy module sees immutable findings and settings. Presentation, evidence
 access and detection stay outside the matcher. Each detection window still
 belongs to one source. Correlation never replays combined raw observations.
+
+## Implemented prioritization path
+
+The optional risk command uses the same private multi-file operation. Between
+grouping and final source checks, `risk/engine.py` verifies the partition against
+the original analyses, calls pure factor functions and sorts the resulting
+frozen assessments. The public correlation result stays unchanged. Only
+successful verification releases either result. The CLI streams a completed
+case one subject at a time and writes the completion marker last. The
+[risk service](risk-engine.md) requires no additional library or persistent state.
 
 ## Target system
 

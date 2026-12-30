@@ -63,6 +63,7 @@ def _prioritize(
                 subject_id=subject_id,
                 finding_ids=tuple(f.finding_id for f in members),
                 rule_ids=tuple(f.rule_id for f in members),
+                severities=tuple(f.severity for f in members),
                 factors=factors,
                 thresholds=policy.thresholds,
                 references=references,

@@ -51,3 +51,26 @@ labels, additional ranking time is O(F + R + A log A + L) for bounded detector
 samples and expected hash operations, with O(F + R + A + L) additional space.
 This excludes upstream analysis and grouping. Limits are logical budgets,
 not process memory quotas.
+
+## Command and output
+
+```sh
+logsentinel risk --input data/synthetic/events.jsonl
+logsentinel risk --input data/synthetic/events.jsonl --input data/synthetic/edge.firewall --config configs/risk.toml --json
+```
+
+The default view uses one-based digest order and record numbers such as
+`S1#3`. It omits paths, hashes, usernames, host labels and addresses. It
+shows the first 20 subjects, counts ungrouped high and critical severity
+findings, and includes the highest ranked such finding if outside the preview.
+Its displayed rank is unchanged. The completion line follows the preview.
+
+JSON has one assessments array ordered by priority, including factor budgets,
+explanations, thresholds, links to subject and member IDs, parallel rule and
+severity arrays, missing context, references, review actions and limitations.
+The summary includes all four band counts, even when empty. Duration includes
+verification and scoring and excludes rendering. Exit 1 means rejected records.
+Exit 2 means a handled configuration, resource, integrity or output failure.
+Diagnostics use stderr. Require exit 0 and a fully parsed JSON document with
+the final `complete` field true. An interrupted stream may contain sensitive
+partial data. Protect both views and never redirect onto an input.
