@@ -101,3 +101,42 @@ Risk processed 15.3% fewer events per second and used 63.89 MiB more peak
 RSS than this control. Both returned 8,002 incidents and 12,498 unmatched
 findings. The risk operation retains per-subject explanations and references
 while the original findings are still in memory.
+
+## Publication review and independent recount
+
+Run `python -m pytest -qs tests/risk/test_adversarial.py`. The
+[recount](../tests/risk/test_adversarial.py) accumulates earlier lower-grade
+subjects in a histogram, computes the denominator from grade frequencies
+and discounts explicit gains 0, 1, 3 and 7 with natural logs. The change of
+log base cancels in the normalized ratio. It checks the original evaluator
+and reproduces the development and holdout results above, without modifying
+their observations, grades or policy.
+
+The [additional labels](../tests/fixtures/risk/adversarial.toml) describe
+14 subjects in 74 rows across two synthetic files, including a retransmission.
+There are 23 unique leads, five incidents and nine singletons. Both modes
+use the same grade definitions, top-five cutoff, unequal-grade pairs and
+delivered tie order as above. Reversing the input order and importing a
+file again leave the assessments unchanged.
+
+| Mode | Pairwise accuracy | Inversions | Precision@5 | NDCG@5 |
+| --- | ---: | ---: | ---: | ---: |
+| Verified default pipeline | 26/67 (38.81%) | 41 | 2/5 | 0.2187 |
+| Controlled critical severity | 27/67 (40.30%) | 40 | 2/5 | 0.2187 |
+
+The controlled test substitutes critical detector severity for one unmatched
+spray after analysis because the standard rules emit no critical findings.
+Its score moves from 42 to 52 and its rank from ninth to seventh. The bands
+and weights stay fixed. This is a sensitivity check outside normal CLI operation.
+
+The first three places went to approved rotation (78), an approved production
+change (75) and shared-service maintenance (73). Each outranked all eight
+higher-grade subjects, accounting for 24 inversions. A separate context check
+marking the production host critical raised the approved change to 81.
+Two unrelated operators sharing one identity were grouped across files (50).
+A suspicious spray (42) tied an outage, and missing inventory left a burst at
+32. A dormant account's success tied a backup at 13 and ranked last.
+Four comparable pairs tied in the default run and three in the controlled
+run. One inversion in each came from tie order. These deliberately difficult
+examples isolate missing business knowledge, mistaken links and the limits of
+severity alone. No threshold was selected from their outcomes.
