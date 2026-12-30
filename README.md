@@ -19,6 +19,8 @@
   <img alt="Python 3.12 to 3.14" src="https://img.shields.io/badge/Python-3.12%E2%80%933.14-3776AB?style=for-the-badge&amp;logo=python&amp;logoColor=white">
   <img alt="Pydantic" src="https://img.shields.io/badge/Pydantic-v2-E92063?style=for-the-badge&amp;logo=pydantic&amp;logoColor=white">
   <img alt="Typer CLI" src="https://img.shields.io/badge/Typer-CLI-334155?style=for-the-badge">
+  <img alt="Streamlit dashboard" src="https://img.shields.io/badge/Streamlit-Optional-0e7490?style=for-the-badge&amp;logo=streamlit&amp;logoColor=white">
+  <img alt="Plotly" src="https://img.shields.io/badge/Plotly-Charts-4338ca?style=for-the-badge&amp;logo=plotly&amp;logoColor=white">
   <img alt="TOML" src="https://img.shields.io/badge/TOML-Policies-9C4121?style=for-the-badge&amp;logo=toml&amp;logoColor=white">
 </p>
 
@@ -33,6 +35,7 @@
   <a href="#overview">Overview</a> ·
   <a href="#architecture">Architecture</a> ·
   <a href="#quick-start">Quick start</a> ·
+  <a href="#investigation-dashboard">Dashboard</a> ·
   <a href="#engineering-results">Results</a> ·
   <a href="#roadmap">Roadmap</a> ·
   <a href="#documentation">Documentation</a>
@@ -51,11 +54,30 @@ Inspired by the workflows of Security Operations Centers (SOCs) and digital fore
 
 ### Project snapshot
 
-| **6** detection rules | **554** tests passed | **30,096** events/sec |
+| **6** detection rules | **567** tests passed | **30,096** events/sec |
 | :---: | :---: | :---: |
-| Configurable, explainable rules | Local suite with ML enabled | Phase 5 risk pipeline, 100k events, Apple M2 |
+| Configurable, explainable rules | Local dashboard + ML suite | Phase 5 risk pipeline, 100k events, Apple M2 |
 
-The suite includes 70 investigation tests. The historical throughput figure covers analysis alone. The new import, analysis and SQLite workflow measured **10,403 events/sec** across 100,000 synthetic events. See [engineering results](#engineering-results).
+The full suite preserves 554 existing tests and adds 13 dashboard tests. The historical throughput figure covers analysis alone. The Phase 7.1 import, analysis and SQLite workflow measured **10,403 events/sec** across 100,000 synthetic events. See [engineering results](#engineering-results).
+
+## Investigation dashboard
+
+<p align="center">
+  <a href="docs/dashboard.md"><img alt="Synthetic LogSentinel security overview with activity, severity and risk distributions" src="docs/screenshots/overview.png" width="100%"></a>
+</p>
+
+**One investigation, one selected run.** Trace a priority back to a correlated
+sequence, its findings and their physical evidence references. The optional
+workstation reads committed SQLite results. The image shows real engine
+output from the included synthetic scenario.
+
+<p align="center">
+  <a href="docs/dashboard.md">Operator guide</a> ·
+  <a href="docs/screenshots/risk.png">Risk analytics</a> ·
+  <a href="docs/screenshots/ml.png">Experimental ML</a> ·
+  <a href="docs/screenshots/tablet.png">Tablet view</a> ·
+  <a href="docs/dashboard-review.md">Verification record</a>
+</p>
 
 ## Core capabilities
 
@@ -69,6 +91,7 @@ The suite includes 70 investigation tests. The historical throughput figure cove
 | **Reproducible evaluation** | Seeded synthetic generation, holdout and adversarial scenarios, performance benchmarks |
 | **Local investigations** | Explicit SQLite storage, lifecycle history, indexed review, summary export and verified backup |
 | **Experimental ML** | Opt-in behavioral analysis with independent rule findings and training provenance |
+| **Optional dashboard** | Ten local views with scoped charts, case controls, audit history and verified backups |
 | **Offline CLI** | Local commands with human-readable or supported JSON output, explicit resource budgets and error handling |
 
 ### Supported evidence
@@ -84,7 +107,7 @@ Review the [input format contract](docs/ingestion.md) before importing files. Ge
 
 ## Architecture
 
-The implemented pipeline separates evidence access, validation, analysis, correlation and scoring. The CLI is the interface; domain logic remains reusable in the Python package.
+The implemented pipeline separates evidence access, validation, analysis, correlation and scoring. Typer and the optional dashboard share the same Python case services.
 
 ```mermaid
 flowchart TD
@@ -100,6 +123,7 @@ flowchart TD
     H -->|No| X
     H -->|Case workflow| J["Commit results and audit to SQLite"]
     J --> K["Search stored results or export summary"]
+    J --> L["Streamlit dashboard on loopback"]
 ```
 
 - Detection windows operate within individual sources; correlation links compatible **findings**, not a combined raw stream.
@@ -146,7 +170,7 @@ The score is an ordinal review-priority aid, **not a probability of compromise**
 
 ### Installation
 
-Use Python 3.12 or later on macOS or Linux with a trusted local POSIX filesystem. The integrated baseline lives on `develop`. For the SQLite workflow, install from a checkout containing Phase 7.
+Use Python 3.12 or later on macOS or Linux with a trusted local POSIX filesystem. The integrated baseline lives on `develop`. The dashboard requires a checkout containing Phase 8.
 
 ```bash
 git clone --branch develop https://github.com/admoujta/logsentinel.git
@@ -165,6 +189,26 @@ LogSentinel 0.1.0
 ```
 
 Package installation requires package access or a prepared wheelhouse. Runtime analysis and tests do not require network access. Reinstall after changing entry points or package metadata.
+
+### Open a synthetic investigation
+
+From the local Phase 8 checkout with the virtual environment active,
+choose a new demo directory. The generator never overwrites an existing one.
+
+```bash
+python -m pip install -e '.[dev,dashboard]'
+mkdir -p -m 700 data/local
+logsentinel dashboard-demo --directory data/local/training
+logsentinel dashboard --db data/local/training/demo.db --demo \
+  --evidence-root data/local/training
+```
+
+Open the exact numeric loopback URL printed by the CLI. Stop with Ctrl+C.
+Use `.[dev,dashboard,ml]` and add `--with-ml` to the demo generator for
+experimental results. Keep real evidence separate. Loopback provides no
+authentication. Use a trusted private workstation and protect plaintext
+stores and backups. See the [guide](docs/dashboard.md) for evidence scope
+and installation from a wheelhouse.
 
 ### Run the full defensive workflow
 
@@ -283,9 +327,10 @@ logsentinel risk --input data/synthetic/demo.jsonl --config configs/risk.toml --
 | Automation | GitHub Actions | Installation and validation on three Python versions |
 | Packaging | setuptools / `pyproject.toml` | Installable package and CLI entry point |
 | Case storage | Python `sqlite3` | Versioned schema, scoped keys and transactional results |
+| Optional dashboard | Streamlit and Plotly | Local investigation views, scoped charts and AppTest |
 | Optional ML | NumPy and scikit-learn | Experimental offline fitting and scoring |
 
-Install `.[ml]` only for experimental ML. The dashboard and PDF reporting remain planned.
+Install `.[ml]` only for experimental ML. Install `.[dashboard]` for the workstation. Phase 9 PDF reporting remains future work.
 
 ## Engineering results
 
@@ -336,6 +381,14 @@ with **197.97 MiB** peak RSS and **280.02 MiB** on disk. Backup took
 another **2.164 s** at the median. The smaller footprint applies to new
 stores. Existing cases retain their page size. See the [native SQLite review](docs/sqlite-security.md).
 
+### Dashboard verification
+
+At 100,000 events the median server-side overview refresh was **191.839 ms**
+with a **107.25 MiB** maximum process peak and **6,604 bytes** of Plotly
+specifications. These timings exclude browser rendering. Reproduce with
+`python benchmarks/dashboard.py`. All twelve local installation combinations
+passed. [Read the benchmark, coverage and security review](docs/dashboard-review.md).
+
 [Detection evaluation](docs/evaluation.md) · [Correlation evaluation](docs/correlation-evaluation.md) · [Risk evaluation and benchmark methodology](docs/risk-evaluation.md)
 
 ## Security and evidence integrity
@@ -368,6 +421,7 @@ logsentinel/
 │   ├── correlation/       # Incident grouping
 │   ├── risk/              # Investigation priority engine
 │   ├── ml/                # Experimental, opt-in scoring
+│   ├── dashboard/         # Optional Streamlit workstation and local assets
 │   ├── investigations/    # Case services and commands
 │   └── storage/           # SQLite migrations, queries and repositories
 ├── tests/                 # Regression tests and synthetic fixtures
@@ -398,12 +452,12 @@ GitHub Actions runs the checks on Python 3.12, 3.13 and 3.14. See the [Phase 6 i
 | 04 | Incident correlation and timelines | Integrated |
 | 05 | Explainable risk scoring | Integrated |
 | 06 | Behavioral anomaly detection (machine learning) | Integrated, experimental and opt-in |
-| 07 | Local investigation storage (SQLite) | Implemented on feature branch |
-| 08 | Interactive investigation dashboard | Planned |
-| 09 | Reporting, hardening and security review | Planned |
-| 10 | Stable release and portfolio demonstration | Planned |
+| 07 | Local investigation storage (SQLite) | Integrated |
+| 08 | Interactive investigation dashboard | Implemented locally, pending review |
+| 09 | PDF reporting, hardening and security review | Future work |
+| 10 | Final release and portfolio demonstration | Future work |
 
-The Phase 7 results are local measurements. Publication and integration require separate review.
+The Phase 8 results are local measurements. Publication and integration require separate review.
 
 ## Documentation
 
@@ -415,6 +469,7 @@ The Phase 7 results are local measurements. Publication and integration require 
 | Incident correlation | [Engine](docs/correlation-engine.md) · [Strategies](docs/correlation-strategies.md) · [Evaluation](docs/correlation-evaluation.md) |
 | Risk prioritization | [Engine](docs/risk-engine.md) · [Methodology](docs/risk-methodology.md) · [Evaluation](docs/risk-evaluation.md) |
 | Behavioral analysis | [ML engine](docs/ml-engine.md) · [Scientific results](docs/ml-results.md) |
+| Dashboard | [Setup and operator guide](docs/dashboard.md) · [Verification and security](docs/dashboard-review.md) |
 | Investigations | [Workflows](docs/storage.md) · [ER diagram and dictionary](docs/storage-schema.md) · [Storage review](docs/storage-review.md) · [Capacity](docs/storage-performance.md) |
 | Development | [Repository guidelines](AGENTS.md) · [CI workflow](.github/workflows/ci.yml) |
 
