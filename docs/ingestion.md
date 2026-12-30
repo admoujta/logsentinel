@@ -36,7 +36,8 @@ may use a space instead of T. Normalization yields UTC.
   printing. Nesting inside one value is limited to 64 containers. Invalid
   structure that prevents reliable framing aborts the scan. A framed value
   that fails JSON decoding or validation is a record rejection.
-- **.jsonl** and **.ndjson** use one JSON object per physical line.
+- **.jsonl** and **.ndjson** use one JSON object per physical line with the same
+  64-container depth limit. Excessive nesting rejects that line.
 
 ```csv
 timestamp,action,outcome,user,source_ip

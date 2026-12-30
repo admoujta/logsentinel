@@ -11,6 +11,7 @@ from pydantic import ValidationError
 
 from logsentinel.events import SecurityEvent
 from logsentinel.evidence import IngestionError
+from logsentinel.framing import MAX_JSON_DEPTH, json_records
 
 
 class Format(StrEnum):
@@ -136,6 +137,17 @@ def parse_record(
     if fmt == Format.CSV:
         fields = _csv(text, header)
     elif fmt in (Format.JSON, Format.JSONL):
+        # Line framing alone does not limit nesting. Check unusually dense
+        # objects before the recursive decoder, ignoring brackets in strings.
+        if (
+            fmt == Format.JSONL
+            and raw is not None
+            and raw.count(b"{") + raw.count(b"[") > MAX_JSON_DEPTH
+        ):
+            try:
+                next(json_records([b"[", raw, b"]"], len(raw)), None)
+            except IngestionError as exc:
+                raise RecordError(str(exc)) from None
         fields = _json(text)
     elif fmt == Format.SSH:
         match = _SSH.fullmatch(text)
@@ -147,12 +159,14 @@ def parse_record(
         skipped = ("pid", "port", "protocol")
         if match["invalid"]:
             skipped += ("invalid_user_marker",)
-    else:
+    elif fmt == Format.FIREWALL:
         match = _FIREWALL.fullmatch(text)
         if not match:
             raise RecordError("invalid_firewall")
         fields = {name: match[name] for name in ("timestamp", "host", "source_ip")}
         fields["action"] = "firewall_" + match["decision"].lower()
+    else:
+        raise IngestionError("unsupported_format")
     timestamp = fields.get("timestamp")
     if not isinstance(timestamp, str) or not _TIMESTAMP.fullmatch(timestamp):
         raise RecordError("invalid_timestamp")

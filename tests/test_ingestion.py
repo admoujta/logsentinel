@@ -93,3 +93,12 @@ def test_explicit_and_physical_provenance(tmp_path):
     seen = []
     ingest(path, on_event=lambda n, event: seen.append((n, event.source_id, event.record_number)))
     assert seen == [(1, "demo", 9)]
+
+
+def test_recover_from_deep_jsonl_and_preserve_ordinal(tmp_path):
+    path = tmp_path / "test.ndjson"
+    path.write_text('{"x":' + "[" * 2000 + "0" + "]" * 2000 + "}\n" + ROW)
+    seen = []
+    summary = ingest(path, on_event=lambda n, event: seen.append(n))
+    assert summary.reasons == {"json_depth_limit": 1}
+    assert seen == [2]

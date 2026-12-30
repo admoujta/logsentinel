@@ -93,3 +93,23 @@ def test_untrusted_fields(change, code):
     fields = {"timestamp": TIME, "action": "login"} | change
     with pytest.raises(RecordError, match=code):
         parse_record(json.dumps(fields).encode(), Format.JSONL, "demo", 1)
+
+
+def test_jsonl_depth_before_recursive_decode(monkeypatch):
+    def unexpected_decode(*args, **kwargs):
+        pytest.fail("deep record reached JSON decoder")
+
+    monkeypatch.setattr(json, "loads", unexpected_decode)
+    raw = b'{"action":' + b"[" * 64 + b"0" + b"]" * 64 + b"}"
+    with pytest.raises(RecordError, match="json_depth_limit"):
+        parse_record(raw, Format.JSONL, "demo", 1)
+
+
+def test_brackets_inside_label_do_not_count_toward_depth():
+    raw = json.dumps({"timestamp": TIME, "action": "[" * 80}).encode()
+    assert parse_record(raw, Format.JSONL, "demo", 1).event.action == "[" * 80
+
+
+def test_unknown_format_never_defaults_to_firewall():
+    with pytest.raises(IngestionError, match="unsupported_format"):
+        parse_record(FW.encode(), "unsupported", "demo", 1)

@@ -4,6 +4,8 @@ from collections.abc import Iterable, Iterator
 
 from logsentinel.evidence import IngestionError
 
+MAX_JSON_DEPTH = 64
+
 
 def lines(chunks: Iterable[bytes], limit: int) -> Iterator[bytes | None]:
     """Split LF or CRLF lines, draining oversized lines without retaining them."""
@@ -58,7 +60,7 @@ def json_records(chunks: Iterable[bytes], limit: int) -> Iterator[bytes | None]:
             elif byte == ord('"'):
                 quoted = True
             elif byte in b"[{":
-                if len(stack) >= 64:
+                if len(stack) >= MAX_JSON_DEPTH:
                     raise IngestionError("json_depth_limit")
                 stack.append(ord("}") if byte == ord("{") else ord("]"))
             elif not stack and byte in b",]":
