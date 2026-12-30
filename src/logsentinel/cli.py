@@ -1,13 +1,18 @@
 """Command-line entry point."""
 
 import json
+from collections import Counter
 from dataclasses import asdict
 from importlib.metadata import version
 from pathlib import Path
+from time import perf_counter
 from typing import Annotated, Never
 
 import typer
 
+from logsentinel.detection.config import load_config
+from logsentinel.detection.engine import Analysis, analyze
+from logsentinel.detection.windows import IncompleteAnalysis
 from logsentinel.evidence import IngestionError, Limits
 from logsentinel.ingestion import DEFAULT_LIMITS, ingest
 from logsentinel.parsers import Format
@@ -55,14 +60,18 @@ def generate_command(
     typer.echo(json.dumps({"generated": rows, "seed": seed}))
 
 
+def _format(name: str | None) -> Format | None:
+    if name is None:
+        return None
+    try:
+        return Format.JSONL if name == "ndjson" else Format(name)
+    except ValueError:
+        raise IngestionError("unsupported_format") from None
+
+
 def _run(path: Path, name: str | None, limits: Limits, *, summarize: bool) -> None:
     try:
-        fmt = None
-        if name is not None:
-            try:
-                fmt = Format.JSONL if name == "ndjson" else Format(name)
-            except ValueError:
-                raise IngestionError("unsupported_format") from None
+        fmt = _format(name)
         result = ingest(path, fmt=fmt, limits=limits)
     except IngestionError as exc:
         _fail(exc)
@@ -95,3 +104,77 @@ def ingest_command(
 ) -> None:
     """Stream normalized events into an in-memory outcome summary."""
     _run(path, fmt, Limits(max_file_bytes, max_record_bytes), summarize=True)
+
+
+def _show_analysis(result: Analysis, elapsed: float, machine: bool) -> None:
+    counts = dict(sorted(Counter(f.severity for f in result.findings).items()))
+    total = len(result.findings)
+    if machine:
+        report = dict(
+            sha256=result.sha256,
+            format=result.format,
+            accepted=result.accepted,
+            rejected=result.rejected,
+            duplicates=result.duplicates,
+            enabled_rules=result.enabled_rules,
+            finding_count=total,
+            by_severity=counts,
+            duration_seconds=round(elapsed, 6),
+        )
+        # All findings are final. Encode individually to avoid a second large result tree.
+        typer.echo(json.dumps(report)[:-1] + ', "findings": [', nl=False)
+        for index, finding in enumerate(result.findings):
+            encoded = json.dumps(finding.model_dump(mode="json"), ensure_ascii=True)
+            typer.echo((", " if index else "") + encoded, nl=False)
+        # Never mark a truncated stream complete before its final finding.
+        typer.echo('], "complete": true}')
+        return
+
+    typer.echo(f"Complete  |  {elapsed:.3f} s  |  {result.format.value}")
+    typer.echo(f"Evidence SHA-256  {result.sha256}")
+    typer.echo(
+        f"Accepted {result.accepted}  Rejected {result.rejected}  Duplicates {result.duplicates}"
+    )
+    typer.echo("Enabled rules  " + (", ".join(result.enabled_rules) or "none"))
+    breakdown = ", ".join(f"{key} {value}" for key, value in counts.items())
+    typer.echo(f"Investigation leads  {total}  {breakdown}")
+    for finding in result.findings[:20]:
+        typer.echo(f"  {finding.rule_id} [{finding.severity}] {finding.title}")
+        typer.echo(f"    {finding.explanation} Records {finding.record_references}")
+    if total > 20:
+        typer.echo(f"Showing 20 of {total}. Use --json for all leads.")
+
+
+@app.command("analyze")
+def analyze_command(
+    path: Input,
+    config: Annotated[
+        Path | None, typer.Option("--config", help="Local TOML rule settings.")
+    ] = None,
+    fmt: Parser = None,
+    machine: Annotated[
+        bool, typer.Option("--json", help="Emit all findings including identifiers.")
+    ] = False,
+    max_file_bytes: FileLimit = DEFAULT_LIMITS.file_bytes,
+    max_record_bytes: RecordLimit = DEFAULT_LIMITS.record_bytes,
+) -> None:
+    """Review verified evidence for explainable investigation leads."""
+    start = perf_counter()
+    try:
+        result = analyze(
+            path,
+            config=load_config(config) if config else None,
+            fmt=_format(fmt),
+            limits=Limits(max_file_bytes, max_record_bytes),
+        )
+    except (IngestionError, IncompleteAnalysis) as exc:
+        error = {
+            "complete": False,
+            "error": str(exc),
+            "duration_seconds": round(perf_counter() - start, 6),
+        }
+        if isinstance(exc, IncompleteAnalysis) and exc.accepted is not None:
+            error.update(accepted=exc.accepted, rejected=exc.rejected)
+        typer.echo(json.dumps(error), err=True)
+        raise typer.Exit(1 if str(exc) == "rejected_records" else 2) from None
+    _show_analysis(result, perf_counter() - start, machine)

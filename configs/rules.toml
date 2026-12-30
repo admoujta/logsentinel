@@ -1,0 +1,43 @@
+# Phase 3 defaults. Omitted settings retain their rule-specific values.
+max_groups = 20000
+max_events = 150000
+max_findings = 50000
+max_references = 10
+
+[LS-001]
+enabled = true
+threshold = 5
+window_seconds = 60
+severity = "medium"
+
+[LS-002]
+enabled = true
+threshold = 5
+window_seconds = 300
+severity = "high"
+
+[LS-003]
+enabled = true
+threshold = 3
+window_seconds = 300
+severity = "high"
+
+[LS-004]
+enabled = true
+timezone = "UTC"
+start = "08:00"
+end = "18:00"
+weekends_working = false
+severity = "low"
+
+[LS-005]
+enabled = true
+threshold = 5
+window_seconds = 60
+severity = "medium"
+
+[LS-006]
+enabled = true
+threshold = 20
+window_seconds = 60
+severity = "medium"

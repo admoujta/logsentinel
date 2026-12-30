@@ -20,7 +20,7 @@ distinguish separate acquisitions of byte-identical files.
 | source_ip | Optional IPv4 or IPv6 text, default null |
 
 Labels contain 1–256 characters with at least one non-whitespace character
-and no ASCII control characters. Extra fields are rejected. Instances are frozen.
+and no C0 or C1 control characters or DEL, including in the required non-whitespace position. Extra fields are rejected. Instances are frozen.
 Keep original timestamps and raw payloads in the source copy. Add a new schema
 version and migration tests for incompatible changes.
 

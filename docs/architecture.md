@@ -1,6 +1,6 @@
 # Architecture
 
-Phase 2 keeps one installable package under `src/logsentinel`. Typer handles
+Phase 3 keeps one installable package under `src/logsentinel`. Typer handles
 arguments and exit codes in `cli.py`. The ingestion service works independently
 of the CLI, so future interfaces can share validation and provenance rules.
 
@@ -29,10 +29,31 @@ failures allow later records to be examined. Counters use fixed diagnostic
 labels and a bounded example list. The standalone validator uses the same
 code path without a consumer. See [format and security details](ingestion.md).
 
+## Implemented detection path
+
+```mermaid
+flowchart TD
+  C[Validated local TOML] --> E[Analysis limits and schedule]
+  R[Block-checked replay] --> B[Private observation buffer]
+  E --> B
+  B --> V{Full return, zero rejections and matching counts?}
+  V -->|No| X[Incomplete, no leads published]
+  V -->|Yes| S[Sort UTC then physical ordinal]
+  S --> D[Deduplicate equal-time observations]
+  D --> W[Bounded active windows and schedule rules]
+  W -->|Limit reached| X
+  W -->|All records processed| F[Immutable findings and summary]
+  F --> T[Human or JSON stdout]
+```
+
+The [detection engine](detection-engine.md) lives under `src/logsentinel/detection`.
+Only analysis buffers compact observations for arbitrary input order. The
+standalone validate and ingest commands retain their streaming behavior.
+
 ## Target system
 
-The diagram includes future services, storage and analysis. Phase 2 stops at
-normalized events and an in-memory summary.
+The diagram includes planned case services, persistence, correlation, dashboard
+and reporting. Current rules operate on one source at a time.
 
 ```mermaid
 flowchart TD
@@ -76,7 +97,7 @@ flowchart LR
 Treat files and field contents as untrusted. Reject unsupported formats and
 ambiguous times explicitly. Record parser version, time assumptions and import
 counts in a case manifest. Mark interrupted imports incomplete and surface gaps
-during review. Order equal timestamps by source ID and record number.
+during review. Within each input, order equal timestamps by physical ordinal.
 
 Keep case data on the analyst's machine. Disable telemetry, use bundled assets,
 bind the future UI to loopback and escape displayed fields. Restrict exports to

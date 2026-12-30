@@ -3,9 +3,9 @@
 LogSentinel is an offline security log forensics project. The goal is to help analysts
 trace suspicious activity across sources and review explainable investigation leads.
 
-Phase 2 adds streaming ingestion, SHA-256 evidence verification and a synthetic
-log generator. Detection, correlation, machine learning, persistent storage,
-reports and the dashboard are future work.
+Phase 3 adds six explainable detection rules to verified single-file ingestion.
+The CLI produces investigation leads for human review. Incident correlation,
+machine learning, persistent storage, reports and the dashboard are future work.
 
 ## Development setup
 
@@ -54,7 +54,31 @@ firewall logs. For a different input filename, specify an explicit format.
 logsentinel validate --input data/sample.log --format ssh --max-record-bytes 8192
 ```
 
+## Analyze a verified source
+
+After generating the synthetic file above, try the defaults or a local TOML file.
+
+```sh
+logsentinel analyze --input data/synthetic/events.jsonl
+logsentinel analyze --input data/synthetic/events.jsonl --config configs/rules.toml
+logsentinel analyze --input data/synthetic/events.jsonl --format jsonl --json
+```
+
+The default view shows counts by severity and up to 20 explanations. The JSON
+view includes all findings and sensitive identifiers. Protect stdout and never
+redirect it onto the input. The command does not create a report file.
+
+Analyze requires every input record to validate. A rejected record (exit 1),
+invalid configuration, integrity failure or resource limit (exit 2) withholds
+all findings. Read the JSON error on stderr. A successful run exits 0 regardless
+of the number of leads. Review the local timezone and working hours before use.
+The default cap is 150,000 accepted records per analysis.
+
 ## Project guide
+
+- [Detection engine and configuration](docs/detection-engine.md)
+- [Detection rules and ATT&CK rationale](docs/detection-rules.md)
+- [Synthetic evaluation and benchmarks](docs/evaluation.md)
 
 - [Requirements and acceptance criteria](docs/requirements.md)
 - [System architecture and pipeline](docs/architecture.md)
