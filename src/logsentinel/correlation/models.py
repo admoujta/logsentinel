@@ -13,6 +13,12 @@ from logsentinel.events import Label
 Strategy = Literal["LC-001", "LC-002", "LC-003", "LC-004", "LC-005", "LC-006"]
 
 
+def incident_id_for(finding_ids: tuple[str, ...], version: str = "1.0") -> str:
+    """Bind the incident identity to the complete, order-independent membership."""
+    key = "/".join(("incident", version, *sorted(finding_ids)))
+    return hashlib.sha256(key.encode("ascii")).hexdigest()
+
+
 def order(finding: SecurityFinding) -> tuple[datetime, str, int, str]:
     return (
         finding.last_observed,
@@ -71,8 +77,7 @@ class SecurityIncident(Frozen):
     @computed_field
     @property
     def incident_id(self) -> str:
-        key = "/".join(("incident", self.engine_version, *sorted(self.finding_ids)))
-        return hashlib.sha256(key.encode("ascii")).hexdigest()
+        return incident_id_for(self.finding_ids, self.engine_version)
 
     @computed_field
     @property

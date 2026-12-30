@@ -3,9 +3,9 @@
 LogSentinel is an offline security log forensics project. The goal is to help analysts
 trace suspicious activity across sources and review explainable investigation leads.
 
-Phase 4 groups related authentication findings from one or more verified files.
-The CLI produces investigation leads for human review. Risk scoring, machine
-learning, persistent storage, reports and the dashboard remain future work.
+Phase 5 ranks incidents and unmatched findings from verified local files for
+human review. Investigation priority is an ordinal aid. It cannot establish
+compromise. Machine learning, storage, reports and the dashboard remain future work.
 
 ## Development setup
 
@@ -94,7 +94,28 @@ identifiers, all incident members and uncorrelated finding IDs. Consume only
 a complete JSON document with `complete: true` and exit code 0. Discard all
 output on failure. Every import must pass verification, including repeated files.
 
+## Prioritize investigations
+
+Use the generated files above. Default scoring works without a configuration file.
+
+```sh
+logsentinel risk --input data/synthetic/events.jsonl
+logsentinel risk --input data/synthetic/events.jsonl --input data/synthetic/edge.firewall --config configs/risk.toml --json
+```
+
+Severity, sequence quality, distinct sampled failures or denials and explicit
+context contribute up to 40, 25, 20 and 15 points. LOW starts at 0, MEDIUM at
+30, HIGH at 60 and CRITICAL at 80. Review local schedules and configured labels.
+Human output shows the first 20 subjects plus the highest ranked unmatched
+high or critical severity finding if outside the preview. JSON includes all
+assessments, IDs and physical references. Protect stdout. Require exit 0 and
+a fully parsed document ending in `"complete": true`. Discard partial runs.
+
 ## Project guide
+
+- [Risk engine, Python API and CLI](docs/risk-engine.md)
+- [Scoring assumptions and configuration](docs/risk-methodology.md)
+- [Ranking evaluation and limitations](docs/risk-evaluation.md)
 
 - [Incident correlation, configuration and limits](docs/correlation-engine.md)
 - [Matching strategies and explanations](docs/correlation-strategies.md)

@@ -1,0 +1,16 @@
+# Intended urgency from fictional business circumstances, independent of observations.
+[priority]
+approved_rotation = 0
+login_outage = 0
+unauthorized_spray = 3
+dormant_signin = 3
+service_maintenance = 0
+missing_asset = 2
+unrelated_operators = 0
+duplicate_recovery = 2
+urgent_unmatched = 3
+approved_production_change = 0
+unknown_client = 3
+unexplained_burst = 1
+unconfirmed_recovery = 2
+ordinary_backup = 0
