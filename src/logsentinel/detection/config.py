@@ -1,7 +1,8 @@
 """Strict rule configuration read through the verified local file boundary."""
 
 import tomllib
-from datetime import time
+from datetime import UTC, time, tzinfo
+from functools import cached_property
 from pathlib import Path
 from typing import Self
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -33,14 +34,19 @@ class Hours(Rule):
     end: str = "18:00"
     weekends_working: bool = False
 
-    @field_validator("timezone")
-    @classmethod
-    def known_zone(cls, value: str) -> str:
+    @cached_property
+    def zone(self) -> tzinfo:
+        """Resolve once during validation. UTC requires no system timezone files."""
+        if self.timezone == "UTC":
+            return UTC
+        if self.timezone in {"localtime", "posixrules"} or self.timezone.startswith(
+            ("posix/", "right/")
+        ):
+            raise ValueError("use an explicit timezone")
         try:
-            ZoneInfo(value)
+            return ZoneInfo(self.timezone)
         except (ZoneInfoNotFoundError, ValueError, OSError):
             raise ValueError("unknown timezone") from None
-        return value
 
     @field_validator("start", "end")
     @classmethod
@@ -50,7 +56,8 @@ class Hours(Rule):
         return value
 
     @model_validator(mode="after")
-    def duration(self) -> Self:
+    def validate_schedule(self) -> Self:
+        _ = self.zone
         if self.start == self.end:
             raise ValueError("empty schedule")
         return self

@@ -1,7 +1,6 @@
 """Single-source rule logic. Instances are private to a single ordered scan."""
 
 from dataclasses import dataclass
-from zoneinfo import ZoneInfo
 
 from logsentinel.detection.config import DetectionConfig, Rule, WindowRule
 from logsentinel.detection.models import RuleId, SecurityFinding
@@ -68,7 +67,7 @@ class Detector:
     def __init__(self, config: DetectionConfig, digest: str):
         self.config = config
         self.digest = digest
-        self.zone = ZoneInfo(config.hours.timezone)
+        self.zone = config.hours.zone
         self.windows = Windows(config.max_groups)
         self.findings: list[SecurityFinding] = []
 

@@ -70,8 +70,9 @@ enabled = false
 | window_seconds | Per rule | 1–604800 on timed rules |
 
 LS-004 uses a single success and a local schedule in place of a count window.
-The clock format is HH:MM with distinct start and end. Use installed IANA
-timezone data. Record its version and the settings alongside the application
+The clock format is HH:MM with distinct start and end. UTC works without timezone files. Named zones use installed IANA
+timezone data resolved at validation. Host-specific localtime and posixrules
+aliases and the posix/ and right/ trees are rejected. Record its version and the settings alongside the application
 version when reproducibility across hosts matters. All rules may be disabled.
 
 File and record byte limits also apply. These are logical limits, not an OS
