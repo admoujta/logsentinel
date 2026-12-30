@@ -45,7 +45,7 @@ class Hours(Rule):
     @field_validator("start", "end")
     @classmethod
     def clock(cls, value: str) -> str:
-        if time.fromisoformat(value).isoformat(timespec="minutes") != value:
+        if len(value) != 5 or time.fromisoformat(value).isoformat(timespec="minutes") != value:
             raise ValueError("expected HH:MM")
         return value
 

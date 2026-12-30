@@ -41,3 +41,10 @@ def test_bad_settings(tmp_path, bad):
     path.write_text(bad)
     with pytest.raises(IngestionError, match="^invalid_config$"):
         load_config(path)
+
+
+def test_reject_offset_in_wall_clock(tmp_path):
+    path = tmp_path / "bad.toml"
+    path.write_text('[LS-004]\nstart="08:00+01:00"')
+    with pytest.raises(IngestionError):
+        load_config(path)

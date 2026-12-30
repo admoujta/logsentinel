@@ -1,6 +1,7 @@
 """Single-source rule logic. Instances are private to a single ordered scan."""
 
 from dataclasses import dataclass
+from zoneinfo import ZoneInfo
 
 from logsentinel.detection.config import DetectionConfig, Rule, WindowRule
 from logsentinel.detection.models import RuleId, SecurityFinding
@@ -31,6 +32,19 @@ GUIDANCE: dict[RuleId, Guidance] = {
         "Passwords are unavailable. Shared gateways and identity outages can resemble spraying.",
         ("T1110.003",),
     ),
+    "LS-003": Guidance(
+        "Successful login after repeated failures",
+        "A success followed failures for the same source, account and host.",
+        "Confirm the session and MFA history with the account owner.",
+        "A corrected password is plausible. Valid account misuse (T1078) is only a hypothesis.",
+        ("T1110", "T1078"),
+    ),
+    "LS-004": Guidance(
+        "Off-hours authentication",
+        "A successful sign-in occurred outside the configured local schedule.",
+        "Check shift assignments, travel and approved maintenance.",
+        "Time alone is weak evidence. Automated work and on-call access may be legitimate.",
+    ),
     "LS-005": Guidance(
         "Repeated SSH authentication failures",
         "Failed SSH password or public-key attempts share a source and target host context.",
@@ -54,6 +68,7 @@ class Detector:
     def __init__(self, config: DetectionConfig, digest: str):
         self.config = config
         self.digest = digest
+        self.zone = ZoneInfo(config.hours.timezone)
         self.windows = Windows(config.max_groups)
         self.findings: list[SecurityFinding] = []
 
@@ -114,16 +129,65 @@ class Detector:
                 group,
             )
 
+    def _off_hours(self, item: Observation) -> None:
+        hours = self.config.hours
+        try:
+            local = item.event.timestamp.astimezone(self.zone)
+        except OverflowError:
+            raise IncompleteAnalysis("local_time_range") from None
+        clock = local.strftime("%H:%M")
+        day = local.weekday()
+        if hours.start < hours.end:
+            working = hours.start <= clock < hours.end
+        else:
+            working = clock >= hours.start or clock < hours.end
+            if clock < hours.end:
+                day = (day - 1) % 7
+        if not working or (day >= 5 and not hours.weekends_working):
+            days = "daily" if hours.weekends_working else "weekdays"
+            self._emit(
+                "LS-004",
+                hours,
+                item,
+                f"Success at {local.isoformat()} outside {hours.start}–{hours.end} "
+                f"{days} in {hours.timezone}.",
+            )
+
+    def _sequence(self, item: Observation, ip: str) -> None:
+        rule = self.config.recovery
+        event = item.event
+        if not rule.enabled or not event.user or not event.host:
+            return
+        key = (ip, event.user, event.host)
+        if event.outcome == "failure":
+            self.windows.record("LS-003", rule, key, item)
+        elif event.outcome == "success":
+            prior = self.windows.consume(key)
+            if prior and len(prior.records) >= rule.threshold:
+                self._emit(
+                    "LS-003",
+                    rule,
+                    item,
+                    f"Success after {len(prior.records)} failures in {rule.window_seconds}s "
+                    f"for one IP, account and host (threshold {rule.threshold}).",
+                    prior,
+                )
+
     def process(self, item: Observation) -> None:
         event = item.event
         self.windows.advance(event.timestamp)
         cfg = self.config
+        if cfg.hours.enabled and event.action in AUTH and event.outcome == "success":
+            self._off_hours(item)
         if not event.source_ip:
             return
         ip = str(event.source_ip)
         if event.action == "firewall_deny" and cfg.firewall.enabled:
             self._count("LS-006", cfg.firewall, (ip,), item)
-        if event.action not in AUTH or event.outcome != "failure":
+        if event.action not in AUTH:
+            return
+        self._sequence(item, ip)
+        if event.outcome != "failure":
             return
         if event.action in SSH and cfg.ssh.enabled:
             self._count("LS-005", cfg.ssh, (ip, event.host), item)

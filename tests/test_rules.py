@@ -85,3 +85,58 @@ def test_spray_window_inclusive_and_partitioned():
     assert not detect([*rows, row(5, user="e", ip="192.0.2.9")])
     assert not detect([*rows, row(5, user=None)])
     assert detect([*rows, row(5, user="e", seconds=301)])[0].rule_id == "LS-002"
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"host": "elsewhere"},
+        {"ip": "192.0.2.1"},
+        {"user": "bob"},
+        {"host": None},
+        {"user": None},
+        {"seconds": 302},
+        {"outcome": "unknown"},
+    ],
+)
+def test_success_requires_exact_context(change):
+    items = [row(i) for i in range(1, 4)]
+    items.append(row(4, **({"outcome": "success"} | change)))
+    assert not detect(items)
+
+
+def test_success_consumes_failures_once():
+    items = [row(i) for i in range(1, 4)]
+    items.extend(row(i, seconds=301, outcome="success") for i in (4, 5))
+    (finding,) = detect(items)
+    assert finding.rule_id == "LS-003" and finding.observed_count == 4
+    assert finding.record_references == (1, 2, 3, 4)
+    assert "hypothesis" in finding.limitations[0]
+
+
+def test_success_resets_even_below_threshold():
+    assert not detect(
+        [row(i, outcome="success" if i % 3 == 0 else "failure") for i in range(1, 7)],
+        **{"LS-001": {"enabled": False}},
+    )
+
+
+@pytest.mark.parametrize(
+    ("hours", "when", "outside"),
+    [
+        ({}, "2026-01-05T08:00:00Z", False),
+        ({}, "2026-01-05T18:00:00Z", True),
+        ({}, "2026-01-10T12:00:00Z", True),
+        ({"weekends_working": True}, "2026-01-10T12:00:00Z", False),
+        ({"timezone": "America/New_York"}, "2026-07-06T12:00:00Z", False),
+        ({"timezone": "America/New_York"}, "2026-01-05T12:00:00Z", True),
+        ({"start": "22:00", "end": "06:00"}, "2026-01-10T05:59:59Z", False),
+        ({"start": "22:00", "end": "06:00"}, "2026-01-10T06:00:00Z", True),
+        ({"start": "22:00", "end": "06:00"}, "2026-01-12T02:00:00Z", True),
+        ({"start": "22:00", "end": "06:00"}, "2026-01-12T22:00:00Z", False),
+    ],
+)
+def test_schedule(hours, when, outside):
+    offset = (datetime.fromisoformat(when) - START).total_seconds()
+    findings = detect([row(1, seconds=offset, outcome="success", ip=None)], **{"LS-004": hours})
+    assert [f.rule_id for f in findings] == (["LS-004"] if outside else [])
