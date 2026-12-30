@@ -25,6 +25,9 @@ or exhaustion invalidate the case. Discard the entire run on any exception.
 
 The ranker consumes each unique finding ID once, checking actual incident
 members against the verified inventory and rejecting missing or reused IDs.
+Each assessment validates the subject ID against its sole finding ID or the
+Phase 4 incident digest of its member IDs. This checks structural consistency.
+Only the verified pipeline establishes provenance from the supplied files.
 Every incident and every ungrouped finding receives one assessment. The
 assessment limit aborts the case before scoring. There is no truncation.
 All subjects share one queue sorted by descending score then ascending subject

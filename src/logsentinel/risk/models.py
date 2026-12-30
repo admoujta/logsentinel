@@ -5,7 +5,7 @@ from typing import Literal, Self
 
 from pydantic import Field, computed_field, model_validator
 
-from logsentinel.correlation.models import EvidenceReference, Frozen
+from logsentinel.correlation.models import EvidenceReference, Frozen, incident_id_for
 from logsentinel.detection.models import Digest, RuleId, Severity
 from logsentinel.events import Label
 from logsentinel.risk.config import Band, Points, Thresholds
@@ -63,7 +63,10 @@ class RiskAssessment(Frozen):
             or len(set(self.references)) != len(self.references)
             or len(set(self.missing_context)) != len(self.missing_context)
             or (self.subject_type == "finding" and ids != (self.subject_id,))
-            or (self.subject_type == "incident" and len(ids) < 2)
+            or (
+                self.subject_type == "incident"
+                and (len(ids) < 2 or self.subject_id != incident_id_for(ids))
+            )
         ):
             raise ValueError("inconsistent assessment provenance")
         return self
