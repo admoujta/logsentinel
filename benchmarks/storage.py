@@ -8,13 +8,14 @@ from pathlib import Path
 from statistics import median
 from tempfile import TemporaryDirectory
 from time import perf_counter
+from unittest.mock import patch
 
 from analysis import digest
 from correlation import entities
 
 from logsentinel.investigations.models import Details
 from logsentinel.investigations.service import Cases
-from logsentinel.storage.connection import backup, connect, status
+from logsentinel.storage.connection import BoundConnection, backup, connect, status
 from logsentinel.storage.queries import Query, statement
 from logsentinel.synthetic import generate
 
@@ -54,16 +55,28 @@ def trial(root: Path, name: str) -> dict:
     hashes = [digest(p) for p in paths]
     dest = root / "store.db"
     copy = root / "snapshot.backup"
-    start = perf_counter()
-    status(dest, initialize=True)
-    cases = Cases(dest)
-    cid = cases.create(Details(title="Synthetic")).case_id
-    ready = perf_counter()
-    registered = [cases.import_source(cid, p)["digest"] for p in paths]
-    imported = perf_counter()
-    run = cases.analyze(cid)
-    elapsed = perf_counter() - start
-    run.pop("run_id")
+    journals = []
+    execute = BoundConnection.execute
+
+    def observe(db, sql, *args):
+        # Sample the actual rollback journal just before each writer commits.
+        if sql == "COMMIT" and db.path == dest:
+            journal = dest.with_name(dest.name + "-journal")
+            if journal.exists():
+                journals.append(journal.stat().st_size)
+        return execute(db, sql, *args)
+
+    with patch.object(BoundConnection, "execute", observe):
+        start = perf_counter()
+        status(dest, initialize=True)
+        cases = Cases(dest)
+        cid = cases.create(Details(title="Synthetic")).case_id
+        ready = perf_counter()
+        registered = [cases.import_source(cid, p)["digest"] for p in paths]
+        imported = perf_counter()
+        run = cases.analyze(cid)
+        elapsed = perf_counter() - start
+        run.pop("run_id")
     if run["events"] != WORKLOADS[name]:
         raise RuntimeError("event mismatch")
     query_ms, plan = measure(
@@ -90,6 +103,7 @@ def trial(root: Path, name: str) -> dict:
         peak_mib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
         / (1048576 if sys.platform == "darwin" else 1024),
         db_bytes=dest.stat().st_size,
+        journal_bytes=max(journals),
         wal_bytes=sum(p.stat().st_size for p in root.glob("*-wal")),
         query_ms=query_ms,
         page_ms=page_ms,

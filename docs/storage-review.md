@@ -182,3 +182,27 @@ precedes schema validation. Never rely on those checks to sandbox a hostile
 database. See [SQLite security guidance](https://www.sqlite.org/security.html).
 No independent binary audit, host patch attestation, hardware power-loss
 test or hosted Actions run was available for this local review.
+
+## Phase 7.1 diagnostic protocol
+
+Run `python benchmarks/storage.py` for unprofiled trials. The harness now
+samples the primary rollback journal immediately before explicit commits
+and reports the largest observation separately from WAL bytes. This is
+a sampling point, not a guaranteed peak or a measure of physical writes.
+
+Run `python benchmarks/storage_profile.py` separately on the same checkout
+for a 100k synthetic case. Use the argument small for a 10k smoke check.
+The profiler reports cProfile times for derived writes, JSON sizes and
+unique payload counts, row counts, and allocation, payload, unused bytes
+and overflow page counts per object. It uses a read-only dbstat connection
+after closing the writer. When the active build lacks dbstat, the helper
+requires a local python3.12 build with that module. No extension is loaded.
+
+Three diagnostic rounds reinsert 2,048 pre-serialized findings into an
+additional provisional run on this disposable store. Compare single calls
+with batches of 256 and a separate batch control without the four secondary
+finding indexes. Each probe rolls back to a savepoint. Uniqueness, foreign
+keys and durability stay enabled. Index removal and fixture preparation
+are outside timing. These warm probes exclude serialization, association
+writes and commit, so they do not predict total speedup. Never use profiling
+helpers on a live investigation.
