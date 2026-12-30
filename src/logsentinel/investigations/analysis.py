@@ -32,6 +32,13 @@ def new_run(case_id: str, policy: RiskConfig | MLConfig) -> Attempt:
     )
 
 
+def check_root(root: Path | None, paths: tuple[Path, ...]) -> None:
+    # Check the actual manifest inside the same transaction as replay.
+    # evidence() independently refuses links in every path component.
+    if root is not None and any(".." in p.parts or not p.is_relative_to(root) for p in paths):
+        raise StoreError("outside_root")
+
+
 def execute(
     db: Connection,
     run: Attempt,
@@ -39,12 +46,15 @@ def execute(
     actor: str,
     train: tuple[Path, ...] = (),
     calibration: tuple[Path, ...] = (),
+    *,
+    root: Path | None = None,
 ) -> dict:
     start = perf_counter()
     risk_policy = policy if isinstance(policy, RiskConfig) else RiskConfig()
     limits = risk_policy.correlation
     manifest = results.sources(db, run.case_id, limits.max_files)
     paths = tuple(Path(row["locator"]) for row in manifest)
+    check_root(root, paths + train + calibration)
     total = sum(row["bytes"] for row in manifest)
     if (
         total > limits.max_total_bytes
