@@ -95,6 +95,7 @@ def _group(findings: Iterable[SecurityFinding], cfg: CorrelationConfig) -> Group
     """Bundle same-record successes, then assign at most one compatible prior burst."""
     ordered = _unique(findings, cfg)
     pending: dict[Key, deque[SecurityFinding]] = defaultdict(deque)
+    empty: deque[SecurityFinding] = deque()
     remaining = dict.fromkeys(f.finding_id for f in ordered)
     incidents = []
     window = timedelta(seconds=cfg.window_seconds)
@@ -112,12 +113,13 @@ def _group(findings: Iterable[SecurityFinding], cfg: CorrelationConfig) -> Group
     for (key, _), batch in groupby(eligible, lambda pair: (pair[0], order(pair[1])[:3])):
         members = tuple(f for _, f in batch)
         success = members[0]
-        queue = pending[key]
+        if success.rule_id in ("LS-001", "LS-005"):
+            pending[key].append(success)
+            continue
+        # Only a failure can be a predecessor. Expire lazily on lookup.
+        queue = pending.get(key, empty)
         while queue and success.last_observed - queue[0].last_observed > window:
             queue.popleft()
-        if success.rule_id in ("LS-001", "LS-005"):
-            queue.append(success)
-            continue
         if len(members) > 1:
             charge()
         if success.last_observed - success.first_observed > duration:

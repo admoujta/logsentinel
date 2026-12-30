@@ -116,3 +116,11 @@ def test_duplicate_conflict_and_adversarial_bucket():
         group(
             *(finding("LS-005", ordinal=i) for i in range(1, 101)), C, max_candidate_comparisons=99
         )
+
+
+def test_distinct_accounts_and_one_gateway_are_indexed_separately():
+    bursts = [finding(ordinal=n, usernames=[f"demo-{n}"]) for n in range(1, 2001)]
+    success = finding("LS-004", 1, 2001, usernames=["demo-1"])
+    result = group(*bursts, success, max_candidate_comparisons=1)
+    assert result.comparisons == 1 and len(result.uncorrelated_ids) == 1999
+    assert result.incidents[0].timeline == (bursts[0], success)
