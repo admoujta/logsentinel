@@ -113,3 +113,28 @@ def test_brackets_inside_label_do_not_count_toward_depth():
 def test_unknown_format_never_defaults_to_firewall():
     with pytest.raises(IngestionError, match="unsupported_format"):
         parse_record(FW.encode(), "unsupported", "demo", 1)
+
+
+@pytest.mark.parametrize("location", [(), ("untrusted-name",)])
+def test_non_field_validation_error_stays_redacted(monkeypatch, location):
+    from pydantic import ValidationError
+
+    from logsentinel.events import SecurityEvent
+
+    def reject(_fields):
+        raise ValidationError.from_exception_data(
+            "SecurityEvent", [{"type": "missing", "loc": location, "input": "private-value"}]
+        )
+
+    monkeypatch.setattr(SecurityEvent, "model_validate", reject)
+    with pytest.raises(RecordError, match="^invalid_event$"):
+        parse_record(FW.encode(), Format.FIREWALL, "demo", 1)
+
+
+def test_normalized_event_revalidation_keeps_utc():
+    from logsentinel.events import SecurityEvent
+
+    event = parse_record(SSH.encode(), Format.SSH, "demo", 1).event
+    fields = event.model_dump(mode="json")
+    fields["timestamp"] = event.timestamp
+    assert SecurityEvent.model_validate(fields) == event

@@ -178,9 +178,9 @@ def parse_record(
     try:
         return Parsed(SecurityEvent.model_validate(fields), skipped)
     except ValidationError as exc:
-        name = exc.errors(include_input=False, include_context=False)[0]["loc"][0]
-        if name in SecurityEvent.model_fields:
-            raise RecordError(f"invalid_{name}") from None
+        location = exc.errors(include_input=False, include_context=False)[0]["loc"]
+        if location and location[0] in SecurityEvent.model_fields:
+            raise RecordError(f"invalid_{location[0]}") from None
         raise RecordError("invalid_event") from None
     except (OverflowError, UnicodeError):
         raise RecordError("invalid_event") from None
