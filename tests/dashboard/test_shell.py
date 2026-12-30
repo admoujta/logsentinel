@@ -87,3 +87,29 @@ def test_workflow(monkeypatch, tmp_path, seeded):
     go(a, "settings")
     submit(a, "Create backup")
     assert len(list(tmp_path.glob("backups/*.backup"))) == 1
+
+
+def test_drilldowns(seeded, monkeypatch):
+    a = start(monkeypatch, seeded / "demo.db", demo=True)
+    go(a, "radar")
+    a.button(key="next_findings").click().run()
+    assert a.session_state["offset_findings"][1] == 15
+    a.button(key="prev_findings").click().run()
+    a.selectbox[0].select("critical").run()
+    assert not a.error and len(a.selectbox) == 4
+    a.text_input[0].input("invalid").run()
+    assert a.error
+    go(a, "hub")
+    fid = a.selectbox[1].value
+    button(a, "Inspect finding").click().run()
+    assert not a.error and a.text_input[0].value == fid
+    go(a, "hub")
+    iid = a.selectbox[0].value
+    button(a, "Related assessment").click().run()
+    assert not a.error and a.text_input[0].value == iid
+    assert len(a.get("plotly_chart")) == 3
+    a.slider[0].set_range(0, 1).run()
+    assert len(a.get("plotly_chart")) == 2
+    go(a, "hub")
+    a.text_input[0].input("0" * 64).run()
+    assert not a.get("plotly_chart")

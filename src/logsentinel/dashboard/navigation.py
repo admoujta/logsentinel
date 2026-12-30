@@ -7,7 +7,7 @@ from importlib.metadata import version
 
 import streamlit as st
 
-from logsentinel.dashboard import queries, workflows
+from logsentinel.dashboard import intelligence, queries, workflows
 from logsentinel.dashboard.components import View, short, utc
 from logsentinel.dashboard.demo import PRIMARY
 from logsentinel.dashboard.launcher import PACKAGE, Workspace
@@ -19,6 +19,9 @@ PAGES = {
     "Security Overview": ("space_dashboard", overview),
     "Investigation Center": ("folder_open", workflows.investigations),
     "Evidence Explorer": ("fingerprint", workflows.evidence),
+    "Threat Detection": ("radar", intelligence.threats),
+    "Incident Intelligence": ("hub", intelligence.incidents),
+    "Risk Analytics": ("monitoring", intelligence.risk),
     "Audit & History": ("history", workflows.audit),
     "System Settings": ("settings", workflows.settings),
 }
