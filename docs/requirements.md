@@ -23,7 +23,7 @@ copies of security logs. Development, demos and CI use synthetic inputs exclusiv
 | F5a | Preserve independent review | Retain every rule trigger and unchanged Phase 5 priority alongside statistical deviations and forest alerts | Phase 6 |
 | F5b | Evaluate anomaly detection | Compare four methods on separate labeled queues and verify core-only and ML installations | Phase 6 |
 | F5c | Preserve a local case | Verify migrations, scoped provenance, atomic runs, pagination, audit history and recovery | Phase 7 |
-| F6 | Explore a case | CLI and local dashboard agree on event counts for the same source and time interval | Planned |
+| F6 | Explore a case | CLI and local dashboard agree on event counts for the same source and time interval | [Phase 8](dashboard-review.md) |
 | F7 | Export incident reports | A local PDF includes scope, evidence references, uncertainty and analyst review notes | Planned |
 
 ## Non-functional requirements

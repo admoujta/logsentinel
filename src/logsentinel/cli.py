@@ -14,6 +14,8 @@ import typer
 
 from logsentinel.correlation.config import load_config as load_correlation_config
 from logsentinel.correlation.engine import CorrelationResult, correlate
+from logsentinel.dashboard.demo import demo
+from logsentinel.dashboard.launcher import dashboard
 from logsentinel.detection.config import load_config
 from logsentinel.detection.engine import Analysis, analyze
 from logsentinel.detection.windows import IncompleteAnalysis
@@ -26,6 +28,8 @@ from logsentinel.risk.engine import RiskResult, assess
 from logsentinel.synthetic import MAX_ROWS, generate
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
+app.command("dashboard")(dashboard)
+app.command("dashboard-demo")(demo)
 app.add_typer(database, name="db")
 app.add_typer(case, name="case")
 

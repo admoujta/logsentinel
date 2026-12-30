@@ -27,7 +27,7 @@ View = Literal[
 ]
 # table, projection, time column, stable order, filterable fields
 VIEWS = {
-    "cases": ("cases", "*", "created", "created DESC,case_id DESC", {"status"}),
+    "cases": ("cases", "*", "created", "created DESC,case_id DESC", {"status", "title_search"}),
     "sources": (
         "sources",
         "case_id,digest,bytes,format,imported,verified,accepted,rejected",
@@ -36,13 +36,19 @@ VIEWS = {
         {"digest"},
     ),
     "events": ("events", "*", "occurred", "occurred,digest,ordinal", {"digest"}),
-    "runs": ("runs", "*", "finished", "finished DESC,run_id DESC", {"run_id", "digest"}),
+    "runs": (
+        "runs",
+        "*",
+        "finished",
+        "finished DESC,run_id DESC",
+        {"run_id", "digest", "run_state"},
+    ),
     "findings": (
         "findings",
         "run_id,payload",
         "observed",
         "observed,run_id,finding_id",
-        {"run_id", "severity", "rule_id", "digest", "incident_id"},
+        {"run_id", "severity", "finding_id", "rule_id", "digest", "incident_id"},
     ),
     "incidents": (
         "incidents",
@@ -66,9 +72,11 @@ VIEWS = {
         {"run_id", "digest"},
     ),
     "models": ("models", "run_id,experimental,payload", None, "run_id", {"run_id"}),
-    "history": ("audit", "*", "at", "at DESC,entry DESC", {"run_id", "digest"}),
+    "history": ("audit", "*", "at", "at DESC,entry DESC", {"run_id", "digest", "outcome"}),
 }
 SPECIAL = {
+    ("cases", "title_search"): "instr(lower(title),lower(?))>0",
+    ("runs", "run_state"): "status=?",
     ("runs", "digest"): "EXISTS (SELECT 1 FROM run_sources s WHERE s.case_id=t.case_id "
     "AND s.run_id=t.run_id AND s.digest=?)",
     ("risk", "digest"): "EXISTS (SELECT 1 FROM assessment_refs s WHERE s.case_id=t.case_id "
@@ -86,6 +94,10 @@ SPECIAL = {
 class Query(Frozen):
     view: View
     case_id: Identity | None = None
+    title_search: str | None = Field(default=None, min_length=1, max_length=160)
+    finding_id: Digest | None = None
+    run_state: Literal["COMPLETE", "FAILED"] | None = None
+    outcome: Literal["OK", "FAILED", "DUPLICATE"] | None = None
     status: Status | None = None
     since: AwareDatetime | None = None
     until: AwareDatetime | None = None
