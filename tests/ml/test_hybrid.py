@@ -91,6 +91,38 @@ def test_auto_tail_and_rule_only(files):
     assert not hybrid.analyze([a], [c], config=MLConfig(trees=10)).windows
 
 
+@pytest.mark.parametrize("repeat", [False, True])
+def test_staging_buffers_released_before_scoring(files, monkeypatch, repeat):
+    import weakref
+
+    class Buffer(list):
+        pass
+
+    read = sources._read
+    buffers = []
+
+    def tracked(*args):
+        info, rows = read(*args)
+        buffer = Buffer(rows)
+        buffers.append(weakref.ref(buffer))
+        return info, buffer
+
+    monkeypatch.setattr(sources, "_read", tracked)
+    a, b, c = files
+    with sources.verified([a], [b], [c, c] if repeat else [c], MLConfig()) as parts:
+        assert parts[2].rows and parts[4] == int(repeat)
+        assert all(ref() is None for ref in buffers)
+
+
+def test_unsorted_ignored_record_overlaps_calibration_bucket(files):
+    _, _, c = files
+    with c.open("a") as stream:
+        print('{"timestamp":"2025-01-02T01:49:59Z","action":"other"}', file=stream)
+    out = invoke(files, "--json")
+    assert out.exit_code == 2 and not out.stdout
+    assert json.loads(out.stderr)["error"] == "temporal_overlap"
+
+
 @pytest.mark.parametrize(
     ("setting", "error"),
     [

@@ -68,9 +68,15 @@ def _split(train: Partition, calibration: Partition, case: Partition, cfg: MLCon
         cutoff = times[len(times) * 4 // 5]
         calibration.rows = [r for r in train.rows if stamp(r) >= cutoff]
         train.rows = [r for r in train.rows if stamp(r) < cutoff]
-    if max(map(stamp, train.rows)) >= min(map(stamp, calibration.rows)) or max(
-        map(stamp, calibration.rows)
-    ) >= min(map(stamp, case.rows)):
+
+    # Bucketing is monotone in UTC. Only the boundaries need rounding.
+    def timestamp(row: Row):
+        return row[1].timestamp
+
+    if any(
+        stamp(max(early.rows, key=timestamp)) >= stamp(min(late.rows, key=timestamp))
+        for early, late in ((train, calibration), (calibration, case))
+    ):
         raise IncompleteAnalysis("temporal_overlap")
 
 
@@ -105,11 +111,13 @@ def verified(
                 if digest in sources:
                     if sources[digest] != info:
                         raise IncompleteAnalysis("conflicting_analysis")
-                    continue
-                if role == 2:
-                    inputs.append(path)
-                sources[digest] = info
-                rows.extend(observations)
+                else:
+                    if role == 2:
+                        inputs.append(path)
+                    sources[digest] = info
+                    rows.extend(observations)
+                # The suspended generator must not retain the last file during inference.
+                del observations
             if role != 1 and not sources:
                 raise IncompleteAnalysis("input_count")
             parts.append(Partition(tuple(sources[d] for d in sorted(sources)), rows))
