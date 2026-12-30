@@ -147,3 +147,30 @@ the selected cutoff, so the timing omits heavy explanation volume. At
 and 187.50 MiB. The complete ML path processed 52.2% fewer case events per
 second and used 180.64 MiB more peak RSS. This comparison includes the
 added baseline data, numerical libraries and both verification paths.
+
+## Phase 6.1 diagnosis of zero true positives
+
+Run `python benchmarks/ml_diagnosis.py` with the optional ML environment.
+This probe uses the original training, calibration and development files.
+It never reads final labels. With the versions above, four shared-client
+windows with eight successful accounts occupied the top four calibration
+positions. Two tied at the cutoff of 0.640001. The highest positive on
+development was spraying at 0.632512. Routine denials (0.700062) and
+missing identities (0.651451) exceeded the cutoff. Moving the threshold
+down enough to catch spraying would also catch shared use (0.637714).
+
+The training range ended at three failures, one source per account and
+nine seconds of mean spacing. Development reached nine failures, four
+sources and 65 seconds. Clipping every transformed development value to
+its training range changed **no** score. Once two observations follow
+the same path to a leaf, additional distance beyond the last split
+cannot affect their path length. Off-hours counts were constant in
+training and appeared in zero splits. A backup and an office sign-in
+both scored 0.529823.
+
+Of 320 training windows, 261 had some established history. All 80 calibration
+and 19 development windows were cold. The three volume shifts and idle time
+accounted for 4,804 splits but had no variation in these later samples.
+Split counts describe the fitted trees and cannot attribute an individual
+decision. A gap in collection, legitimate maintenance and abuse can produce
+identical inputs. A threshold alone cannot resolve that ambiguity.
