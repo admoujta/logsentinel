@@ -1,6 +1,6 @@
 # Architecture
 
-Phase 3 keeps one installable package under `src/logsentinel`. Typer handles
+Phase 4 keeps one installable package under `src/logsentinel`. Typer handles
 arguments and exit codes in `cli.py`. The ingestion service works independently
 of the CLI, so future interfaces can share validation and provenance rules.
 
@@ -50,10 +50,32 @@ The [detection engine](detection-engine.md) lives under `src/logsentinel/detecti
 Only analysis buffers compact observations for arbitrary input order. The
 standalone validate and ingest commands retain their streaming behavior.
 
+## Implemented correlation path
+
+```mermaid
+flowchart TD
+  A[Repeated local inputs and validated policy] --> B[Open and fingerprint each source]
+  B --> C[Run complete Phase 3 analysis per import]
+  C --> D{All analyses and provenance valid?}
+  D -->|No| X[Incomplete, discard provisional results]
+  D -->|Yes| E[Deduplicate digests and sort unique leads]
+  E --> F[Index failure bursts and match success records]
+  F --> G[Build immutable incidents and unmatched IDs]
+  F -->|Budget exceeded| X
+  G --> H{All open sources still match?}
+  H -->|No| X
+  H -->|Yes| I[Publish result to caller]
+  I --> J[CLI summary or JSON with final completion marker]
+```
+
+The [correlation engine](correlation-engine.md) owns the multi-file lifetime.
+Its strategy module sees immutable findings and settings. Presentation, evidence
+access and detection stay outside the matcher. Each detection window still
+belongs to one source. Correlation never replays combined raw observations.
+
 ## Target system
 
-The diagram includes planned case services, persistence, correlation, dashboard
-and reporting. Current rules operate on one source at a time.
+The diagram includes planned case services, persistence, dashboard and reporting.
 
 ```mermaid
 flowchart TD

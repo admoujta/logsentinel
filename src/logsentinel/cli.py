@@ -10,6 +10,8 @@ from typing import Annotated, Never
 
 import typer
 
+from logsentinel.correlation.config import load_config as load_correlation_config
+from logsentinel.correlation.engine import CorrelationResult, correlate
 from logsentinel.detection.config import load_config
 from logsentinel.detection.engine import Analysis, analyze
 from logsentinel.detection.windows import IncompleteAnalysis
@@ -178,3 +180,99 @@ def analyze_command(
         typer.echo(json.dumps(error), err=True)
         raise typer.Exit(1 if str(exc) == "rejected_records" else 2) from None
     _show_analysis(result, perf_counter() - start, machine)
+
+
+def _show_correlation(result: CorrelationResult, elapsed: float, machine: bool) -> None:
+    summary = dict(
+        verified_evidence=len(result.evidence_digests),
+        evidence_digests=result.evidence_digests,
+        repeated_imports=result.repeated_imports,
+        events=result.events,
+        total_findings=result.total_findings,
+        incident_count=len(result.incidents),
+        uncorrelated_findings=len(result.uncorrelated_ids),
+        candidate_comparisons=result.comparisons,
+        duration_seconds=round(elapsed, 6),
+    )
+    if machine:
+        summary["uncorrelated_ids"] = result.uncorrelated_ids
+        typer.echo(json.dumps(summary)[:-1] + ', "incidents": [', nl=False)
+        for index, incident in enumerate(result.incidents):
+            encoded = json.dumps(incident.model_dump(mode="json"), ensure_ascii=True)
+            typer.echo((", " if index else "") + encoded, nl=False)
+        typer.echo('], "complete": true}')
+        return
+
+    typer.echo(
+        f"Verified evidence {len(result.evidence_digests)}  "
+        f"Repeated imports {result.repeated_imports}"
+    )
+    for digest in result.evidence_digests:
+        typer.echo(f"Evidence SHA-256  {digest}")
+    typer.echo(
+        f"Events {result.events}  Findings {result.total_findings}  "
+        f"Incidents {len(result.incidents)}  Uncorrelated {len(result.uncorrelated_ids)}  "
+        f"Comparisons {result.comparisons}"
+    )
+    for item in result.incidents[:20]:
+        typer.echo(f"Review {item.incident_id}  {item.title}")
+        rules = {}
+        for finding in item.timeline:
+            rules[finding.finding_id] = finding.rule_id
+            typer.echo(
+                f"  {finding.last_observed.isoformat()} {finding.rule_id}  "
+                f"{finding.evidence_sha256} records {finding.record_references}"
+            )
+        for edge in item.links:
+            typer.echo(
+                f"  {rules[edge.left]} -> {rules[edge.right]} "
+                f"[{', '.join(edge.strategies)}] {edge.reason}"
+            )
+    if len(result.incidents) > 20:
+        typer.echo("Showing 20 incidents. Use --json for all investigation leads.")
+    typer.echo(f"Complete  |  {elapsed:.3f} s  |  Human review required")
+
+
+@app.command("correlate")
+def correlate_command(
+    paths: Annotated[list[Path], typer.Option("--input", help="Repeat for each local file.")],
+    config: Annotated[
+        Path | None, typer.Option("--config", help="Correlation TOML settings.")
+    ] = None,
+    machine: Annotated[
+        bool, typer.Option("--json", help="Include all incidents and sensitive identifiers.")
+    ] = False,
+) -> None:
+    """Group verified authentication leads for human review."""
+    start = perf_counter()
+    try:
+        result = correlate(paths, config=load_correlation_config(config) if config else None)
+        _show_correlation(result, perf_counter() - start, machine)
+    except (
+        IngestionError,
+        IncompleteAnalysis,
+        MemoryError,
+        KeyboardInterrupt,
+        ValueError,
+        TypeError,
+        OSError,
+    ) as exc:
+        if isinstance(exc, (IngestionError, IncompleteAnalysis)):
+            code = str(exc)
+        elif isinstance(exc, MemoryError):
+            code = "memory_exhausted"
+        elif isinstance(exc, KeyboardInterrupt):
+            code = "interrupted"
+        else:
+            code = "correlation_output_error"
+        typer.echo(
+            json.dumps(
+                {
+                    "complete": False,
+                    "error": code,
+                    "duration_seconds": round(perf_counter() - start, 6),
+                }
+            ),
+            err=True,
+        )
+        raise typer.Exit(1 if code == "rejected_records" else 2) from None

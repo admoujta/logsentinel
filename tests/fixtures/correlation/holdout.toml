@@ -1,0 +1,13 @@
+# Independent tasks with the same service identity on the same gateway.
+maintenance = []
+roaming = [["a1.5","b4.1"]]
+key_retry = [["a5.5","a3.6","a4.6"]]
+clock_tie = [["a1.5","b4.1"]]
+# The second, more recent failure burst is unrelated.
+collision = [["a1.5","c4.1"]]
+approved_recovery = [["a3.4","a4.4"]]
+slow = [["a1.5","b4.1"]]
+# Two genuine attempts at the same clock tick.
+coarse_clock = [["a1.5","a3.6","a4.6"]]
+different_realms = []
+boundary = [["a1.5","b4.1"]]

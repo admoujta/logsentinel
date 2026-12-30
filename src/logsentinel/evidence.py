@@ -96,6 +96,17 @@ class Evidence:
     block_digests: tuple[bytes, ...]
 
 
+def verify_binding(path: Path, source: Evidence) -> None:
+    """Recheck the path against the original file identity without following links."""
+    try:
+        with _parent(path) as parent:
+            info = os.stat(path.name, dir_fd=parent, follow_symlinks=False)
+            if _identity(info) != source.identity:
+                raise IngestionError("source_changed")
+    except OSError:
+        raise IngestionError("source_io_error") from None
+
+
 @contextmanager
 def evidence(
     path: Path, limits: Limits, *, replay_of: Evidence | None = None
@@ -137,12 +148,10 @@ def evidence(
                     parsed.update(block)
                     yield block
 
-            yield Evidence(expected, info.st_size, chunks(), initial, block_digests)
+            source = Evidence(expected, info.st_size, chunks(), initial, block_digests)
+            yield source
             if parsed.hexdigest() != expected or _identity(os.fstat(fd)) != initial:
                 raise IngestionError("source_changed")
-            with _parent(path) as parent:
-                current = os.stat(path.name, dir_fd=parent, follow_symlinks=False)
-                if _identity(current) != initial:
-                    raise IngestionError("source_changed")
+            verify_binding(path, source)
     except OSError:
         raise IngestionError("source_io_error") from None
