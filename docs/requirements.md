@@ -13,7 +13,9 @@ copies of security logs. Development, demos and CI use synthetic inputs exclusiv
 | F4 | Detect patterns in one file | Six configurable rules return deterministic leads with explanations, references, review steps and limitations | Phase 3 |
 | F4a | Reject incomplete analyses | No leads escape a failed verification, interrupted replay, rejected input or exceeded budget | Phase 3 |
 | F4b | Evaluate leads | Record scenario-level errors, runtime and peak resident memory on synthetic files | Phase 3 |
-| F4c | Correlate incidents | Group related leads across sources with traceable reasoning | Planned |
+| F4c | Correlate incidents | Group compatible authentication leads into deterministic, explained timelines with digest and ordinal pairs | Phase 4 |
+| F4d | Verify all sources | Withhold incidents on any failed analysis, integrity check or budget overrun. Count identical evidence once | Phase 4 |
+| F4e | Evaluate grouping | Measure pairwise and exact membership, merges, splits and singletons on controlled and verified synthetic inputs | Phase 4 |
 | F5 | Identify behavioral anomalies | Display the score, baseline scope, model version and contributing observations | Planned |
 | F6 | Explore a case | CLI and local dashboard agree on event counts for the same source and time interval | Planned |
 | F7 | Export incident reports | A local PDF includes scope, evidence references, uncertainty and analyst review notes | Planned |
@@ -34,5 +36,6 @@ Pipeline verification applies as components ship. Phase 2 tests exercise source
 verification, bounded parsing, synthetic generation, normalization and CLI errors.
 The offline design assumes local storage. Enforcement of network isolation belongs
 to the operating environment. Phase 3 adds [detection tests and synthetic evaluation](evaluation.md).
-A lead references the evidence digest and original physical positions. Case
-persistence and cross-source correlation remain open.
+A lead references the evidence digest and original physical positions. Phase 4 adds
+[correlation checks and benchmark workloads](correlation-evaluation.md).
+Case persistence remains open.

@@ -3,9 +3,9 @@
 LogSentinel is an offline security log forensics project. The goal is to help analysts
 trace suspicious activity across sources and review explainable investigation leads.
 
-Phase 3 adds six explainable detection rules to verified single-file ingestion.
-The CLI produces investigation leads for human review. Incident correlation,
-machine learning, persistent storage, reports and the dashboard are future work.
+Phase 4 groups related authentication findings from one or more verified files.
+The CLI produces investigation leads for human review. Risk scoring, machine
+learning, persistent storage, reports and the dashboard remain future work.
 
 ## Development setup
 
@@ -28,7 +28,7 @@ wheelhouse. Runtime and tests require no network. The optional extras `analysis`
 `dashboard` and `reports` reserve dependencies for later work.
 
 Use synthetic data only. Keep evidence, databases and exports outside the checkout.
-Treat any future findings as leads requiring independent review.
+Treat findings as leads requiring independent review.
 
 ## Try the offline CLI
 
@@ -74,7 +74,31 @@ all findings. Read the JSON error on stderr. A successful run exits 0 regardless
 of the number of leads. Review the local timezone and working hours before use.
 The default cap is 150,000 accepted records per analysis.
 
+## Correlate investigation leads
+
+Use the file generated above, then add an independent local input. Repeat
+`--input` once per source. File extensions select parsers automatically.
+
+```sh
+logsentinel correlate --input data/synthetic/events.jsonl
+logsentinel generate --rows 100 --output data/synthetic/edge.firewall
+logsentinel correlate --input data/synthetic/events.jsonl --input data/synthetic/edge.firewall
+logsentinel correlate --input data/synthetic/events.jsonl --config configs/correlation.toml --json
+```
+
+The default policy requires a compatible authentication sequence within five
+minutes and exact account, host and IP matches. Firewall and spray leads remain
+uncorrelated. The human view omits account, host and IP values and shows up to
+20 timelines. Protect the digests and timestamps too. JSON includes sensitive
+identifiers, all incident members and uncorrelated finding IDs. Consume only
+a complete JSON document with `complete: true` and exit code 0. Discard all
+output on failure. Every import must pass verification, including repeated files.
+
 ## Project guide
+
+- [Incident correlation, configuration and limits](docs/correlation-engine.md)
+- [Matching strategies and explanations](docs/correlation-strategies.md)
+- [Grouping evaluation, errors and benchmarks](docs/correlation-evaluation.md)
 
 - [Detection engine and configuration](docs/detection-engine.md)
 - [Detection rules and ATT&CK rationale](docs/detection-rules.md)
