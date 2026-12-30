@@ -27,6 +27,10 @@ entry points or package metadata. Installation needs package access or a prepare
 wheelhouse. Runtime and tests require no network. The optional extras `analysis`,
 `dashboard` and `reports` reserve dependencies for later work.
 
+For optional offline anomaly analysis install `python -m pip install -e '.[dev,ml]'`.
+NumPy provides numeric arrays and scikit-learn supplies Isolation Forest.
+The core installation requires neither package.
+
 Use synthetic data only. Keep evidence, databases and exports outside the checkout.
 Treat findings as leads requiring independent review.
 
