@@ -113,3 +113,27 @@ def test_drilldowns(seeded, monkeypatch):
     go(a, "hub")
     a.text_input[0].input("0" * 64).run()
     assert not a.get("plotly_chart")
+
+
+def test_signal_views(seeded, monkeypatch):
+    a = start(monkeypatch, seeded / "demo.db", demo=True)
+    go(a, "grid_view")
+    button(a, "Inspect incident").click().run()
+    assert a.text_input[0].value
+    go(a, "grid_view")
+    button(a, "Inspect finding").click().run()
+    assert a.text_input[0].value
+    go(a, "grid_view")
+    a.selectbox[1].select("LS-005").run()
+    from logsentinel.dashboard import signals
+
+    monkeypatch.setattr(signals, "available", lambda *args: False)
+    go(a, "neurology")
+    assert a.info
+    if a.get("plotly_chart"):
+        assert len(a.get("plotly_chart")) == 2
+        button(a, "Inspect finding").click().run()
+        assert a.text_input[0].value
+    go(a, "folder_open")
+    button(a, "Activate case").click().run()
+    assert not a.error

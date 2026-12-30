@@ -144,3 +144,17 @@ def signals(path: Path, scope: Scope):
             )
             bins = {start + i * width: n for i, n in rows}
         return count, bins
+
+
+def memberships(path: Path, scope: Scope, rows: list[dict]):
+    ids = [row["finding_id"] for row in rows[:15]]
+    with connect(path) as db:
+        return dict(
+            db.execute(
+                "SELECT finding_id,incident_id FROM members "
+                "WHERE case_id=? AND run_id=? AND finding_id IN ("
+                + ",".join("?" for _ in ids)
+                + ") LIMIT 15",
+                (*scope.keys, *ids),
+            )
+        )
