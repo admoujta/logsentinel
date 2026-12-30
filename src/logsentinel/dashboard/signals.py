@@ -111,6 +111,9 @@ def ml(v: View):
         heading("Anomaly scores", "Count by bin start · flagged windows only")
         charts.bars(bins, "Anomaly score distribution", VIOLET, 235)
     rows = v.browse("anomalies")
+    if not rows:
+        st.info("No flagged windows on this page. Go back a page or refresh the run.")
+        return
     table(
         ["Window UTC", "Anomaly", "Score", "Threshold", "Signal"],
         [

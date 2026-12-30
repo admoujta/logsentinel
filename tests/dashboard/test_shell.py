@@ -267,3 +267,52 @@ def test_authorized_ml(monkeypatch, tmp_path, seeded):
     assert len(a.get("plotly_chart")) == 2
     assert not any(x.label == "Corroborating finding" for x in a.selectbox)
     assert not a.error
+
+
+def test_empty_anomaly_page_and_recovery(seeded, monkeypatch):
+    pytest.importorskip("sklearn")
+    from logsentinel.dashboard.components import SIZE
+
+    a = start(monkeypatch, seeded / "demo.db", demo=True)
+    go(a, "neurology")
+    a.button(key="next_anomalies").click().run()
+    assert a.button(key="next_anomalies").disabled
+    # Restore a stale cursor one page beyond the last flagged window.
+    scope, offset = a.session_state["offset_anomalies"]
+    a.session_state["offset_anomalies"] = (scope, offset + SIZE)
+    a.run()
+    assert not a.exception and not a.error
+    assert any("No flagged windows on this page" in msg.value for msg in a.info)
+    assert not any(s.label == "Inspect flagged window" for s in a.selectbox)
+    assert not any(b.label == "Inspect finding" for b in a.button)
+
+    a.button(key="prev_anomalies").click().run()
+    assert not a.error and any(s.label == "Inspect flagged window" for s in a.selectbox)
+
+
+def test_zero_anomalies_after_run_change(tmp_path, seeded, monkeypatch):
+    pytest.importorskip("sklearn")
+    from logsentinel.investigations.models import Details
+    from logsentinel.ml.config import MLConfig
+    from logsentinel.storage.connection import status
+
+    db = tmp_path / "runs.db"
+    status(db, initialize=True)
+    svc = Cases(db)
+    cid = svc.create(Details(title="Window selection")).case_id
+    svc.import_source(cid, seeded / "edge-18-0.jsonl")
+    history = (seeded / "baseline.jsonl",)
+    flagged = svc.analyze_ml(cid, history, config=MLConfig(threshold=0.0))
+    quiet = svc.analyze_ml(cid, history, config=MLConfig(threshold=1.0))
+    assert flagged["anomalies"] and not quiet["anomalies"]
+
+    a = start(monkeypatch, db)
+    a.selectbox(key="active").select(cid).run()
+    a.selectbox(key="run_" + cid).select(flagged["run_id"]).run()
+    go(a, "neurology")
+    assert any(s.label == "Inspect flagged window" for s in a.selectbox)
+    a.selectbox(key="run_" + cid).select(quiet["run_id"]).run()
+    assert not a.error and not a.exception and not a.get("plotly_chart")
+    assert any("No stored anomalies" in msg.value for msg in a.info)
+    assert not any(s.label == "Inspect flagged window" for s in a.selectbox)
+    assert not any(b.label == "Inspect finding" for b in a.button)

@@ -138,6 +138,8 @@ its newest attempt. Normal startup makes no selection.
    study](ml-results.md) measured **20% final hybrid Precision@5** and **99.17%
    anomalies under distribution shift**. Production effectiveness is unproven.
    Rule findings, severities and risk scores remain independent.
+   If a page is empty but the run still has flagged windows, use **Previous**
+   to return to a populated page. No window details appear on an empty page.
 
 ![Experimental ML window review with limitations](screenshots/ml.png)
 
