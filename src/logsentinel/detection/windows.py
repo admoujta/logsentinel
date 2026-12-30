@@ -13,6 +13,11 @@ from logsentinel.events import SecurityEvent
 class IncompleteAnalysis(Exception):
     """Only fixed reason codes should cross the presentation boundary."""
 
+    def __init__(self, code: str, accepted: int | None = None, rejected: int | None = None):
+        super().__init__(code)
+        self.accepted = accepted
+        self.rejected = rejected
+
 
 @dataclass(frozen=True, slots=True)
 class Observation:
