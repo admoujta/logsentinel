@@ -5,7 +5,7 @@
 From the repository root with the development environment active, run
 
 ```sh
-python -m pytest -q -s tests/test_evaluation.py
+python -m pytest -q -s tests/test_evaluation.py tests/test_holdout.py
 python -m pytest -q tests/test_analysis.py::test_high_cardinality
 python benchmarks/analysis.py
 ```
@@ -51,6 +51,43 @@ negative pairs. Decisions in one file are dependent. The score does not test
 localization, duplicate volume or production prevalence. A larger independent
 corpus and analyst feedback are needed before drawing operational conclusions.
 
+## Security review and separate holdout
+
+The [audit scorer](../tests/test_holdout.py) checks the original labels against
+a separate coding of each case's stated intent. It recounts decisions by set
+intersection and difference over a fixed six-rule inventory. The original
+fixtures, labels and thresholds are unchanged. Approval, client ownership and
+malicious intent come from the scenario descriptions. They cannot be verified
+from the records alone. This is a consistency check by the same reviewer.
+
+The holdout has 12 synthetic adversarial cases (two positives per rule) and
+12 benign cases. [Intent labels](../tests/fixtures/detection/holdout.toml) are
+separate from generated records. Each file is scored once per rule. The
+holdout uses the baseline defaults with no threshold tuning. The review cases
+deliberately challenge known assumptions. They are neither blinded nor a
+representative sample of traffic.
+
+Each cell of counts lists TP / FP / FN / TN. Metrics list precision / recall /
+F1 as percentages, rounded to one decimal. Each rule sees 16 original cases
+and 24 holdout cases. Pooled scores use total counts, not the mean of ratios.
+
+| Rule | Original counts | Original metrics | Holdout counts | Holdout metrics |
+| --- | --- | --- | --- | --- |
+| LS-001 | 1 / 1 / 0 / 14 | 50 / 100 / 66.7 | 1 / 1 / 1 / 21 | 50 / 50 / 50 |
+| LS-002 | 1 / 0 / 1 / 14 | 100 / 50 / 66.7 | 1 / 1 / 1 / 21 | 50 / 50 / 50 |
+| LS-003 | 2 / 0 / 1 / 13 | 100 / 66.7 / 80 | 1 / 1 / 1 / 21 | 50 / 50 / 50 |
+| LS-004 | 1 / 1 / 0 / 14 | 50 / 100 / 66.7 | 2 / 1 / 0 / 21 | 66.7 / 100 / 80 |
+| LS-005 | 2 / 0 / 0 / 14 | 100 / 100 / 100 | 1 / 1 / 1 / 21 | 50 / 50 / 50 |
+| LS-006 | 1 / 0 / 0 / 15 | 100 / 100 / 100 | 1 / 1 / 1 / 21 | 50 / 50 / 50 |
+| Pooled | 8 / 2 / 2 / 84 | 80 / 80 / 80 | 7 / 6 / 5 / 126 | 53.8 / 58.3 / 56 |
+
+The engine missed independent attempts sharing one clock tick (H02), distributed
+activity (H04), absent source IPs (H06 and H12) and slow SSH retries (H10).
+Benign triggers involved service restarts, shared gateways, corrected typos,
+maintenance, key rotation and policy tests. H02 and H13 illustrate opposite
+interpretations of identical rows. Keep the evidence and review duplicate
+counts before concluding how many genuine actions occurred.
+
 ## Full CLI performance
 
 Linux, Python 3.14.10, seed 42, default rules. For each size the benchmark
@@ -65,6 +102,13 @@ mark reported by Linux wait4, including the Python runtime.
 | ---: | --- | ---: | ---: | ---: | ---: |
 | 10,000 | 0.747469, 0.748182, 0.747462 | 0.747 | 13,378 | 46.28 | 3,750 |
 | 100,000 | 5.923956, 5.831852, 5.761888 | 5.832 | 17,147 | 114.46 | 28,504 |
+
+After the review fixes the same harness measured the following new trials.
+
+| Events | Trial times (s) | Median (s) | Events/s | Peak RSS (MiB) | Leads |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 10,000 | 0.773773, 0.772306, 0.769231 | 0.772 | 12,948 | 46.23 | 3,750 |
+| 100,000 | 5.914654, 5.771001, 5.989056 | 5.915 | 16,907 | 114.55 | 28,504 |
 
 All trials accepted every row and preserved the source digest. The generator
 cycles through repeated logins, successes and firewall activity. Its high lead
