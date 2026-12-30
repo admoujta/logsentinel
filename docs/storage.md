@@ -153,3 +153,19 @@ offsets, converted to UTC. Use --run-id to distinguish repeated analyses.
 Unsupported combinations fail. Use lowercase severities and uppercase
 states and priority bands. Digest means full lowercase SHA-256. CLI help
 lists shared options and identifies the subset supported for each view.
+
+## Capacity and write ordering
+
+One case accepts at most 32 different files, 1 GiB and 1,000,000 observations
+in aggregate, matching the largest configurable correlation input. Import does
+not predict how many findings a source will trigger. Default analysis limits
+are tighter. Plan separate cases if needed. The default policy permits 8 files,
+256 MiB, 200,000 total events, 60,000 findings, 30,000 incidents and 60,000
+assessments. ML also enforces its own combined history and case budgets.
+Each connection limits a SQLite value or encoded row to 1 MiB and database
+growth to 2 GiB. Reserve extra space for rollback files and backups.
+
+The success audit and completion update are staged before the last evidence
+sweep. They remain private until commit. The application checks database
+identity at open, before commit and at normal exit. These checks narrow the
+window for substitution. They cannot prevent an owner from racing SQLite.

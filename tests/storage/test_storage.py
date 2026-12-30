@@ -140,3 +140,15 @@ def test_writer_lock(tmp_path):
             transaction(writer),
         ):
             pytest.fail("a second writer obtained a lock")
+
+
+def test_replacement_before_commit_rolls_back_original(tmp_path):
+    p = tmp_path / "case.db"
+    original = tmp_path / "old.db"
+    status(p, initialize=True)
+    with pytest.raises(StoreError, match="database_replaced"), connect(p) as db, transaction(db):
+        db.execute("DELETE FROM migrations")
+        p.rename(original)
+        p.write_bytes(b"unrelated")
+    assert status(original)["integrity"] == "ok"
+    assert p.read_bytes() == b"unrelated"

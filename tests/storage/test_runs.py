@@ -150,3 +150,50 @@ def test_ml_provenance_and_mismatch(tmp_path, monkeypatch):
     monkeypatch.setattr(hybrid, "analyze", lambda *a, **kw: data)
     with pytest.raises(StoreError, match="history_changed"):
         cases.analyze_ml(cid, (b,), (a,), config)
+
+
+@pytest.mark.parametrize("action", ["import", "analyze"])
+def test_late_change_during_success_audit(sample, monkeypatch, action):
+    from logsentinel.storage import repositories
+
+    cases, cid, path = sample
+    if action == "import":
+        path = path.with_name("second.jsonl")
+        generate(path, 16, 42)
+    original = repositories.audit
+
+    def change(*args, **kwargs):
+        original(*args, **kwargs)
+        path.write_bytes(b"changed")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(repositories, "audit", change)
+        with pytest.raises(StoreError, match="source_changed"):
+            cases.import_source(cid, path) if action == "import" else cases.analyze(cid)
+    summary = cases.export(cid)
+    assert summary["events"] == 8 and summary["latest_complete_run"] is None
+
+
+def test_sqlite_growth_limit_after_staging(sample, monkeypatch):
+    cases, cid, _ = sample
+    first = cases.analyze(cid)
+    original = results.persist
+    errors = []
+
+    def constrained(db, *args):
+        original(db, *args)
+        pages = db.execute("PRAGMA page_count").fetchone()[0]
+        db.execute(f"PRAGMA max_page_count={pages}")
+        try:
+            db.execute("UPDATE findings SET payload=zeroblob(500000)")
+        except sqlite3.Error as exc:
+            errors.append(exc.sqlite_errorcode)
+            raise
+
+    monkeypatch.setattr(results, "persist", constrained)
+    with pytest.raises(StoreError, match="database_unavailable"):
+        cases.analyze(cid)
+    assert errors == [sqlite3.SQLITE_FULL]
+    assert cases.export(cid)["latest_complete_run"]["run_id"] == first["run_id"]
+    with connect(cases.path) as db:
+        assert db.execute("SELECT count(*) FROM findings").fetchone()[0] == first["findings"]

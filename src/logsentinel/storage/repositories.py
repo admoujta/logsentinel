@@ -11,6 +11,7 @@ from logsentinel.investigations.models import Details, Investigation, Status
 from logsentinel.storage.migrations import StoreError, now
 
 BATCH = 512
+MAX_IMPORT_EVENTS = 150_000
 
 
 def lookup(db: Connection, case_id: str) -> Investigation:
@@ -63,7 +64,7 @@ def audit(
     )
 
 
-def register(db: Connection, case_id: str, path: Path) -> dict:
+def register(db: Connection, case_id: str, path: Path, actor: str) -> dict:
     """Keep rows provisional through verified replay, including the final file guard."""
     with evidence(path, Limits()) as guard:
         key = (case_id, guard.sha256)
@@ -81,7 +82,7 @@ def register(db: Connection, case_id: str, path: Path) -> dict:
         def stage(n: int, event: SecurityEvent):
             nonlocal delivered, contiguous
             delivered += 1
-            if delivered > 150000:
+            if delivered > MAX_IMPORT_EVENTS:
                 raise StoreError("max_events")
             if n != delivered:
                 contiguous = False
@@ -118,10 +119,19 @@ def register(db: Connection, case_id: str, path: Path) -> dict:
             )
         else:
             flush()
+            count, size, records = db.execute(
+                "SELECT count(*),coalesce(sum(bytes),0),coalesce(sum(accepted),0) "
+                "FROM sources WHERE case_id=?",
+                (case_id,),
+            ).fetchone()
+            # Keep every case within the highest configurable deterministic budget.
+            if count >= 32 or size + guard.size > 2**30 or records + delivered > 1_000_000:
+                raise StoreError("case_capacity")
             db.execute(
                 "INSERT INTO sources VALUES(?,?,?,?,?,?,1,?,0)",
                 (*key, str(path.absolute()), guard.size, fmt, now(), delivered),
             )
+        audit(db, case_id, actor, "import", "DUPLICATE" if previous else "OK", digest=guard.sha256)
         for _ in guard.chunks:
             pass
     return dict(

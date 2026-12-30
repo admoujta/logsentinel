@@ -52,17 +52,37 @@ def _prepare(path: Path, create: bool, exclusive: bool) -> tuple[bool, os.stat_r
         return fresh, info
 
 
+class BoundConnection(sqlite3.Connection):
+    path: Path
+    original: os.stat_result
+
+    def verify_path(self) -> None:
+        with _parent(self.path) as parent:
+            current = os.stat(self.path.name, dir_fd=parent, follow_symlinks=False)
+            if (
+                not os.path.samestat(self.original, current)
+                or current.st_nlink != 1
+                or current.st_mode & 0o077
+                or current.st_uid != os.getuid()
+            ):
+                raise StoreError("database_replaced")
+
+
 @contextmanager
 def connect(
     path: Path, *, initialize: bool = False, destination: bool = False
-) -> Iterator[sqlite3.Connection]:
+) -> Iterator[BoundConnection]:
     """Never let SQLite create a missing target or reinterpret a path as a URI."""
     try:
         fresh, identity = _prepare(path, initialize or destination, destination)
         uri = path.absolute().as_uri() + "?mode=rw"
         with closing(
-            sqlite3.connect(uri, uri=True, isolation_level=None, timeout=BUSY_MS / 1000)
+            sqlite3.connect(
+                uri, uri=True, factory=BoundConnection, isolation_level=None, timeout=BUSY_MS / 1000
+            )
         ) as db:
+            db.path, db.original = path, identity
+            db.verify_path()
             db.row_factory = sqlite3.Row
             db.setconfig(sqlite3.SQLITE_DBCONFIG_DEFENSIVE, True)
             db.setconfig(sqlite3.SQLITE_DBCONFIG_ENABLE_LOAD_EXTENSION, False)
@@ -80,8 +100,7 @@ def connect(
                 with transaction(db, write=initialize):
                     migrate(db, fresh=fresh, upgrade=initialize)
             yield db
-            if not os.path.samestat(identity, path.lstat()):
-                raise StoreError("database_replaced")
+            db.verify_path()
     except (OSError, sqlite3.Error, IngestionError, OverflowError, UnicodeError) as exc:
         code = getattr(exc, "sqlite_errorcode", 0)
         if code & 255 in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
@@ -90,10 +109,11 @@ def connect(
 
 
 @contextmanager
-def transaction(db: sqlite3.Connection, *, write: bool = True) -> Iterator[None]:
+def transaction(db: BoundConnection, *, write: bool = True) -> Iterator[None]:
     db.execute("BEGIN IMMEDIATE" if write else "BEGIN")
     try:
         yield
+        db.verify_path()
         db.execute("COMMIT")
     finally:
         if db.in_transaction:

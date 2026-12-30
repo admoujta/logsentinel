@@ -34,7 +34,7 @@ def _schema(db: sqlite3.Connection) -> list:
     return [
         tuple(row)
         for row in db.execute(
-            "SELECT name,sql FROM sqlite_schema WHERE sql IS NOT NULL ORDER BY name"
+            "SELECT name,sql FROM sqlite_schema WHERE sql IS NOT NULL ORDER BY name LIMIT 64"
         )
     ]
 
@@ -49,6 +49,7 @@ def migrate(db: sqlite3.Connection, *, fresh: bool, upgrade: bool) -> None:
     scripts = [files("logsentinel.storage").joinpath("sql", name).read_bytes() for name in SCRIPTS]
     hashes = [hashlib.sha256(raw).hexdigest() for raw in scripts]
     with closing(sqlite3.connect(":memory:")) as expected:
+        expected.execute("PRAGMA foreign_keys=ON")
         for raw in scripts[:current]:
             _apply(expected, raw.decode())
         if _schema(db) != _schema(expected):

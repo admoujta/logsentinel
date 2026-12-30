@@ -121,3 +121,22 @@ def test_import_rollback(cases, tmp_path, monkeypatch, fault):
         assert db.execute("SELECT count(*) FROM events").fetchone()[0] == 0
         assert db.execute("SELECT count(*) FROM sources").fetchone()[0] == 0
         assert db.execute("SELECT outcome FROM audit ORDER BY entry DESC").fetchone()[0] == "FAILED"
+
+
+def test_batch_and_case_limits(cases, tmp_path, monkeypatch):
+    cid = cases.create(Details(title="limits")).case_id
+    p = tmp_path / "over.jsonl"
+    generate(p, repo.BATCH + 1, 42)
+    with monkeypatch.context() as patch:
+        patch.setattr(repo, "MAX_IMPORT_EVENTS", repo.BATCH)
+        with pytest.raises(StoreError, match="max_events"):
+            cases.import_source(cid, p)
+    for i in range(33):
+        p = tmp_path / f"file-{i}.jsonl"
+        p.write_text(json.dumps(dict(action=f"event-{i}", timestamp="2026-01-01T00:00:00Z")))
+        if i < 32:
+            cases.import_source(cid, p)
+    with pytest.raises(StoreError, match="case_capacity"):
+        cases.import_source(cid, p)
+    assert cases.export(cid)["events"] == 32
+    assert cases.import_source(cid, tmp_path / "file-0.jsonl")["duplicate"]

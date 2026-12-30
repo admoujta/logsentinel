@@ -86,24 +86,13 @@ class Cases:
 
     def import_source(self, case_id: str, path: Path) -> dict:
         with self._change(case_id, "import") as (db, _):
-            info = repo.register(db, case_id, path)
-            repo.audit(
-                db,
-                case_id,
-                self.actor,
-                "import",
-                "DUPLICATE" if info["duplicate"] else "OK",
-                digest=info["digest"],
-            )
-            return info
+            return repo.register(db, case_id, path, self.actor)
 
     def analyze(self, case_id: str, config: RiskConfig | None = None) -> dict:
         policy = config or RiskConfig()
         run = analysis.new_run(case_id, policy)
         with self._change(case_id, "analyze", run) as (db, _):
-            info = analysis.execute(db, run, policy)
-            repo.audit(db, case_id, self.actor, "analyze", run_id=run.run_id)
-            return info
+            return analysis.execute(db, run, policy, self.actor)
 
     def analyze_ml(
         self,
@@ -115,9 +104,7 @@ class Cases:
         policy = config or MLConfig()
         run = analysis.new_run(case_id, policy)
         with self._change(case_id, "ml", run) as (db, _):
-            info = analysis.execute(db, run, policy, train, calibration)
-            repo.audit(db, case_id, self.actor, "ml", run_id=run.run_id)
-            return info
+            return analysis.execute(db, run, policy, self.actor, train, calibration)
 
     def search(self, query: Query) -> list[dict]:
         with connect(self.path) as db, transaction(db, write=False):

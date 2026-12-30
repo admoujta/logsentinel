@@ -14,7 +14,7 @@ from logsentinel.ml import hybrid
 from logsentinel.ml.config import MLConfig
 from logsentinel.risk.config import RiskConfig
 from logsentinel.risk.engine import _prioritize
-from logsentinel.storage import results
+from logsentinel.storage import repositories, results
 from logsentinel.storage.migrations import StoreError, now
 
 
@@ -36,6 +36,7 @@ def execute(
     db: Connection,
     run: Attempt,
     policy: RiskConfig | MLConfig,
+    actor: str,
     train: tuple[Path, ...] = (),
     calibration: tuple[Path, ...] = (),
 ) -> dict:
@@ -96,13 +97,15 @@ def execute(
                     raise StoreError("history_changed")
         computed = perf_counter()
         counts = results.persist(db, run, findings, incidents, risk, ml)
+        # Both rows are provisional until every input guard exits and COMMIT succeeds.
+        results.complete(db, run, counts)
+        repositories.audit(db, run.case_id, actor, "ml" if ml else "analyze", run_id=run.run_id)
         inserted = perf_counter()
         for _, guard in opened:
             for _ in guard.chunks:
                 pass
     for path, guard in opened:
         verify_binding(path, guard)
-    results.complete(db, run, counts)
     return dict(
         run_id=run.run_id,
         **counts,
