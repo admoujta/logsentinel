@@ -1,0 +1,28 @@
+# Expected review decisions by fictional case intent. The engine never reads this file.
+[positive]
+H01 = "LS-001" # Targeted burst with reordered delivery
+H02 = "LS-001" # Distinct attempts sharing a coarse clock tick
+H03 = "LS-002" # Multiple accounts behind one client, alternating targets
+H04 = "LS-002" # Coordinated guesses split across sources
+H05 = "LS-003" # Suspicious access following retries across methods
+H06 = "LS-003" # Unexpected session with incomplete source telemetry
+H07 = "LS-004" # Anomalous early login with an explicit non-UTC offset
+H08 = "LS-004" # Unscheduled Sunday access
+H09 = "LS-005" # Interleaved SSH keys and passwords
+H10 = "LS-005" # Slow unauthorized SSH retries
+H11 = "LS-006" # Concentrated unexplained IPv6 denial burst
+H12 = "LS-006" # Unexplained denial burst with missing source IP
+
+[benign]
+H13 = "Repeated forwarding of one login failure"
+H14 = "Approved single-account service restart retries"
+H15 = "Unrelated employees behind a shared gateway"
+H16 = "SSO rollout across independent workstations"
+H17 = "Successful correction from a different account"
+H18 = "User correcting several typing errors"
+H19 = "Login at the first working minute"
+H20 = "Authorized overnight maintenance"
+H21 = "Approved SSH agent rotating keys"
+H22 = "Distinct SSH targets with isolated failures"
+H23 = "Large firewall policy allow batch"
+H24 = "Approved policy test causing many denials"
