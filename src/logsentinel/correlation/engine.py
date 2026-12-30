@@ -12,7 +12,7 @@ from logsentinel.correlation.strategies import _group
 from logsentinel.detection.config import DetectionConfig
 from logsentinel.detection.engine import analyze
 from logsentinel.detection.windows import IncompleteAnalysis
-from logsentinel.evidence import IngestionError, Limits, evidence
+from logsentinel.evidence import IngestionError, Limits, evidence, verify_binding
 from logsentinel.ingestion import DEFAULT_LIMITS
 from logsentinel.parsers import Format
 
@@ -32,11 +32,11 @@ def correlate(
     paths: Iterable[Path], *, config: CorrelationConfig | None = None
 ) -> CorrelationResult:
     """Analyze every import, including copies. Only unique evidence contributes leads."""
-    cfg = config or CorrelationConfig()
-    paths = tuple(islice(paths, cfg.max_files + 1))
-    if not 1 <= len(paths) <= cfg.max_files:
-        raise IncompleteAnalysis("input_count")
     try:
+        cfg = config or CorrelationConfig()
+        paths = tuple(islice(paths, cfg.max_files + 1))
+        if not 1 <= len(paths) <= cfg.max_files:
+            raise IncompleteAnalysis("input_count")
         with ExitStack() as stack:
             sources = []
             formats: dict[str, Format] = {}
@@ -85,6 +85,10 @@ def correlate(
             for source in sources:
                 for _ in source.chunks:
                     pass
+        # One descriptor may have closed while another was still being checked.
+        # Sweep the original bindings again. This is still a sequential check.
+        for path, source in zip(paths, sources, strict=True):
+            verify_binding(path, source)
         return CorrelationResult(
             tuple(sorted(formats)),
             len(paths) - len(formats),

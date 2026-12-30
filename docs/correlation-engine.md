@@ -32,7 +32,9 @@ for incident in case.incidents:
 4. Apply [the matching policy](correlation-strategies.md) in private memory.
    Validate the resulting timelines and enforce all caps. Re-read the original
    descriptors, checking blocks, full hashes, metadata and path bindings before
-   returning a result. No original is opened for writing.
+   returning a result. After every descriptor has closed, recheck every original
+   path binding to catch changes during another source's cleanup. No original
+   is opened for writing.
 5. Trust only a normal return. Discard the case on `IngestionError`,
    `IncompleteAnalysis` or interruption. Exit 1 indicates rejected records,
    exit 2 signals configuration, resource, integrity or other handled failure.
@@ -40,7 +42,9 @@ for incident in case.incidents:
 
 Final checks detect changes during the run within the filesystem assumptions.
 They cannot authenticate acquisition, guarantee synchronized clocks, lock out
-writers or provide an atomic snapshot across paths. Use immutable local copies.
+writers or provide an atomic filesystem snapshot across independently writable
+paths. A file can still change after its own last metadata check, even while
+another path is being checked. Use immutable local copies.
 Evidence and settings stay on the workstation. No external enrichment, telemetry,
 persistence, response action or risk score is involved.
 
