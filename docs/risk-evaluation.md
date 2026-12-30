@@ -61,3 +61,43 @@ is small. The holdout was separately authored and unblinded. Both runs used
 the previously fixed defaults without tuning against holdout labels. These
 tests exercise the queue and specific failure modes. They cannot estimate
 production accuracy, prevalence or detection recall.
+
+## Full CLI benchmark
+
+Run `python benchmarks/risk.py` with the virtual environment active on macOS
+or Linux. The [harness](../benchmarks/risk.py) reuses the Phase 4 generators
+and starts three fresh installed CLI processes per workload. Each duration
+includes startup, verification, replay, detection, grouping, prioritization,
+final evidence checks and human rendering. The median determines throughput.
+Peak RSS is the largest child high-water mark from wait4, converted from bytes
+on macOS and KiB on Linux. Generation, external hashes and a separate full
+JSON cross-check per workload are outside the timed region.
+
+Measured on Apple M2, macOS 27.0.1 and Python 3.13.5. Counts are assessments
+in LOW / MEDIUM / HIGH / CRITICAL order. All twelve timed runs completed with
+stable counts and unchanged independent SHA-256 digests. All four JSON exports
+matched those digests and counts, including a recount of the individual bands.
+
+| Workload | Trial seconds | Median s | Events/s | Peak MiB | Assessments | Distribution |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| 10,000 seed 42 | 0.437406, 0.442564, 0.447259 | 0.443 | 22,596 | 55.92 | 2,500 | 1250 / 0 / 1250 / 0 |
+| 100,000 seed 42 | 3.185497, 3.196038, 3.271994 | 3.196 | 31,289 | 187.39 | 20,500 | 8000 / 0 / 12500 / 0 |
+| 12,000 in two files | 0.562824, 0.562291, 0.700987 | 0.563 | 21,321 | 64.19 | 2,000 | 0 / 2000 / 0 / 0 |
+| 10,000 identities | 0.947922, 0.807078, 0.742784 | 0.807 | 12,390 | 83.48 | 10,000 | 10000 / 0 / 0 / 0 |
+
+The multi-file case has five failures per identity and a later off-hours
+success in a second source. The cardinality workload uses distinct IPv6 and
+account pairs with simultaneous off-hours successes. Neither uses configured
+asset or account matches. These repetitive inputs favor reuse of identical
+factor explanations. The workloads do not exercise every band or worst-case
+candidate search. Three trials are sensitive to cache state and host load.
+
+The [published Phase 4 reference](correlation-evaluation.md) at 100,000
+events was 15,989 events/s and 126.31 MiB on Linux. The different platform
+precludes attributing the higher throughput here to software changes. A
+same-checkout macOS control ran `correlate` in 2.767615, 2.693598 and 2.705872
+seconds, with a median of 2.706 s, 36,957 events/s and 123.50 MiB peak.
+Risk processed 15.3% fewer events per second and used 63.89 MiB more peak
+RSS than this control. Both returned 8,002 incidents and 12,498 unmatched
+findings. The risk operation retains per-subject explanations and references
+while the original findings are still in memory.
