@@ -85,3 +85,71 @@ Cases.export prepares a summary of at most 8 KiB with lifecycle dates,
 priority, counts and the latest completed run. Counts across runs are
 never added. The audit records summary preparation, not delivery to a
 downstream consumer. No paths, notes, evidence content or actors appear.
+
+## Command guide
+
+Install the core package as in the [README](../README.md). In a fresh
+trusted working directory with the environment active, run this synthetic
+exercise once. Use a new path for each backup and generated file.
+
+```sh
+umask 077
+db=data/local/logsentinel.db
+logsentinel db init --db "$db"
+logsentinel db status --db "$db"
+logsentinel generate --output data/synthetic/demo.jsonl --rows 8
+cid=$(logsentinel case create --title "SSH review" --db "$db" --json |
+    python -c 'import json,sys; print(json.load(sys.stdin)["data"]["case_id"])')
+logsentinel case list --db "$db" --status OPEN
+logsentinel case show "$cid" --db "$db"
+logsentinel case update "$cid" --db "$db" --priority HIGH --analyst operator
+logsentinel case status "$cid" --db "$db" --status IN_PROGRESS --actor operator
+logsentinel case import "$cid" --input data/synthetic/demo.jsonl --db "$db"
+logsentinel case analyze "$cid" --db "$db"
+logsentinel case findings "$cid" --db "$db" --rule-id LS-003 --severity high
+logsentinel case incidents "$cid" --db "$db" --limit 5 --offset 0
+logsentinel case risk "$cid" --db "$db" --min-score 50 --max-score 100
+logsentinel case export "$cid" --db "$db"
+logsentinel case history "$cid" --db "$db"
+```
+
+Use --config with analyze for a [risk policy](risk-engine.md). Only the separate
+experimental command below loads ML dependencies. Supply earlier, disjoint
+history and select a compatible ML configuration. Use a case containing
+later evidence. Historical files are never added as case observations.
+
+```sh
+logsentinel case ml "$cid" --db "$db" --train-input train.jsonl \
+    --calibration-input calibration.jsonl --config ml.toml
+logsentinel case models "$cid" --db "$db"
+logsentinel case anomalies "$cid" --db "$db"
+```
+
+Machine output uses --json and carries data and complete. Export always
+writes JSON to stdout. Treat all machine output as sensitive. Avoid putting
+secrets in shell history or metadata. Human output omits names, free text,
+hosts, source addresses and paths. Exit 0 means success, 1 means rejected
+records invalidated an import and 2 means an error. Incorrect CLI syntax
+uses Typer diagnostics. A display failure after commit cannot undo it.
+Check history and runs before retrying.
+
+Use --limit and --offset on lists. Filter names below are long options.
+Date ranges use --since inclusive and --until exclusive with explicit ISO
+offsets, converted to UTC. Use --run-id to distinguish repeated analyses.
+
+| Command | Other filters | Time field |
+| --- | --- | --- |
+| list | status | creation |
+| sources | digest | import |
+| events | digest | observation |
+| runs | run-id, digest | finish |
+| findings | run-id, digest, incident-id, severity, rule-id | last observation |
+| incidents | run-id, digest, incident-id | last observation |
+| risk | run-id, digest, incident-id, level, min-score, max-score | none |
+| models | run-id | none |
+| anomalies | run-id, digest | window start |
+| history | run-id, digest | audit entry |
+
+Unsupported combinations fail. Use lowercase severities and uppercase
+states and priority bands. Digest means full lowercase SHA-256. CLI help
+lists shared options and identifies the subset supported for each view.
