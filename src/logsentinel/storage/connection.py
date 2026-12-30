@@ -7,6 +7,7 @@ from collections.abc import Iterator
 from contextlib import closing, contextmanager
 from pathlib import Path
 from time import monotonic
+from uuid import uuid4
 
 from logsentinel.evidence import IngestionError, _parent
 from logsentinel.storage.migrations import SCRIPTS, StoreError, migrate
@@ -15,7 +16,8 @@ MAX_BYTES = 2**31
 BUSY_MS = 1500
 
 
-def _prepare(path: Path, create: bool, exclusive: bool) -> tuple[bool, os.stat_result]:
+@contextmanager
+def _directory(path: Path, create: bool) -> Iterator[int]:
     if path.suffix not in {".db", ".sqlite", ".sqlite3", ".backup"}:
         raise StoreError("database_suffix")
     with _parent(path, create=create) as parent:
@@ -25,6 +27,11 @@ def _prepare(path: Path, create: bool, exclusive: bool) -> tuple[bool, os.stat_r
         for suffix in ("-journal", "-wal", "-shm"):
             if os.path.lexists(str(path) + suffix):
                 raise StoreError("database_busy_or_sidecar")
+        yield parent
+
+
+def _prepare(path: Path, create: bool, exclusive: bool) -> tuple[bool, os.stat_result]:
+    with _directory(path, create) as parent:
         fresh = False
         if create:
             try:
@@ -74,6 +81,8 @@ def connect(
 ) -> Iterator[BoundConnection]:
     """Never let SQLite create a missing target or reinterpret a path as a URI."""
     try:
+        if sqlite3.sqlite_version_info < (3, 31, 0):
+            raise StoreError("unsupported_sqlite")
         fresh, identity = _prepare(path, initialize or destination, destination)
         uri = path.absolute().as_uri() + "?mode=rw"
         with closing(
@@ -86,10 +95,15 @@ def connect(
             db.row_factory = sqlite3.Row
             db.setconfig(sqlite3.SQLITE_DBCONFIG_DEFENSIVE, True)
             db.setconfig(sqlite3.SQLITE_DBCONFIG_ENABLE_LOAD_EXTENSION, False)
+            db.setconfig(sqlite3.SQLITE_DBCONFIG_ENABLE_VIEW, False)
+            db.setconfig(sqlite3.SQLITE_DBCONFIG_ENABLE_TRIGGER, False)
             db.setlimit(sqlite3.SQLITE_LIMIT_ATTACHED, 0)
+            db.setlimit(sqlite3.SQLITE_LIMIT_SQL_LENGTH, 65536)
             db.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, 2**20)
             db.execute("PRAGMA trusted_schema=OFF")
-            db.execute("PRAGMA foreign_keys=ON")
+            db.setconfig(sqlite3.SQLITE_DBCONFIG_ENABLE_FKEY, True)
+            if not db.getconfig(sqlite3.SQLITE_DBCONFIG_ENABLE_FKEY):
+                raise StoreError("foreign_keys_unavailable")
             db.execute("PRAGMA synchronous=FULL")
             db.execute("PRAGMA temp_store=MEMORY")
             if db.execute("PRAGMA journal_mode").fetchone()[0] != "delete":
@@ -139,17 +153,48 @@ def status(path: Path, *, initialize: bool = False) -> dict:
         )
 
 
+@contextmanager
+def _staged_backup(src: BoundConnection, stage: Path, parent: int) -> Iterator[None]:
+    original = None
+    try:
+        with transaction(src, write=False):
+            _check(src)
+            with connect(stage, destination=True) as dst:
+                original = dst.original
+                deadline = monotonic() + 120
+
+                def progress(code: int, remaining: int, total: int) -> None:
+                    if monotonic() > deadline:
+                        raise StoreError("backup_timeout")
+
+                src.backup(dst, pages=256, progress=progress)
+                migrate(dst, fresh=False, upgrade=False)
+                _check(dst)
+        dst.verify_path()
+        yield
+    finally:
+        if original is not None:
+            current = os.stat(stage.name, dir_fd=parent, follow_symlinks=False)
+            if os.path.samestat(original, current):
+                os.unlink(stage.name, dir_fd=parent)
+
+
 def backup(path: Path, target: Path) -> None:
-    """A copy becomes usable only after validating both ends. Never overwrite a file."""
-    with connect(path) as src, transaction(src, write=False):
-        _check(src)
-        with connect(target, destination=True) as dst:
-            deadline = monotonic() + 120
-
-            def progress(code: int, remaining: int, total: int) -> None:
-                if monotonic() > deadline:
-                    raise StoreError("backup_timeout")
-
-            src.backup(dst, pages=256, progress=progress)
-            migrate(dst, fresh=False, upgrade=False)
-            _check(dst)
+    """Publish only a validated, closed snapshot via an exclusive same-directory link."""
+    with connect(path) as src, _directory(target, True) as parent:
+        if os.path.lexists(target):
+            raise StoreError("destination_exists")
+        stage = target.with_name(f".{uuid4().hex}.backup")
+        with _staged_backup(src, stage, parent), _directory(target, False) as current:
+            if not os.path.samestat(os.fstat(parent), os.fstat(current)):
+                raise StoreError("database_replaced")
+            try:
+                os.link(
+                    stage.name,
+                    target.name,
+                    src_dir_fd=parent,
+                    dst_dir_fd=parent,
+                    follow_symlinks=False,
+                )
+            except FileExistsError:
+                raise StoreError("destination_exists") from None

@@ -203,7 +203,10 @@ can leave an empty reserved path. Never reuse it as a fresh database.
 
 Application connections enable foreign keys, defensive mode, FULL synchronous
 writes and DELETE rollback journals. They disable trusted schema, extension
-loading and attached databases. No WAL is required. Use one local writer
+loading, views, triggers and attached databases. Storage requires SQLite
+3.31.0 or later for trusted_schema and the defensive connection switches.
+Use a current patched build. The CLI checks foreign key activation and
+bounds SQL statements at 64 KiB independently of bound row values. No WAL is required. Use one local writer
 at a time. BEGIN IMMEDIATE covers replay, analysis and storage. Existing
 readers can see the prior committed state until SQLite needs exclusive
 access. A new opener refuses pre-existing journal, WAL or shared-memory
@@ -216,8 +219,13 @@ read transaction, copies 256 pages per step, checks a 120-second deadline
 between steps and validates the source and destination. The limit does
 not bound integrity scans or a stalled operating system call. Restore by
 backing up a validated snapshot to a **new** path. Existing destinations
-are refused. A failed operation may leave a partial private file. Only
-use a successfully completed and verified copy.
+are refused. A private staging file in the destination directory is
+validated and closed before publication by exclusive hard link. The
+filesystem must support hard links. Ordinary failures remove the staging
+name when it still identifies the original file. A process kill or I/O
+failure may leave a hidden .backup or journal. A crash during publication
+may leave two links to the same inode. Preserve both for recovery.
+Use only a successfully completed and verified copy.
 
 ```sh
 logsentinel db backup --db data/local/logsentinel.db --output backups/review.backup
@@ -241,6 +249,8 @@ operator assertions, without authentication. Failed mutations within
 a known case receive best-effort entries. Invalid arguments, opening
 failures and ordinary reads do not. There is no owner-resistant log,
 access control between cases for a database reader, or encryption at rest.
-Use private accounts, protected volumes and trusted backup custody. Never
+Use private accounts and encrypted volumes for evidence, databases, journals,
+backups and any redirected output. Use a restrictive umask (077). Keep
+recovery keys under separate authorized custody. Never
 open a database from an untrusted sender. Store evidence outside the
 database directory. Keep exports under an ignored private exports folder.
