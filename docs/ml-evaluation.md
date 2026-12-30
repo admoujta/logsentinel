@@ -104,3 +104,46 @@ gap. Replacing every fifth fitting window with synthetic spraying changed the
 forest cutoff to .630147 and changed predictions on development while keeping
 two alerts and identical rule priorities. This sensitivity test provides no
 general guarantee against training contamination.
+
+## Full pipeline performance
+
+Run `python benchmarks/ml.py` from the root with the ML environment active.
+Three fresh CLI runs per workload on Apple M2, macOS 27.0.1, Python 3.13.5.
+Each run fits on the same 320 windows, calibrates on 80 and scores the
+investigation using 13 columns. Throughput counts only investigation events
+divided by the median full duration. RSS is the maximum child high-water
+mark across the three trials, converted from bytes on macOS.
+
+| Investigation | Full seconds by trial | Median s | Events/s | Peak MiB | Windows | Rules | Forest alerts |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 10k, seed 42 | 1.86990, 1.58098, 1.53927 | 1.581 | 6,325 | 169.09 | 1,173 | 3,750 | 0 |
+| 100k, seed 42 | 6.95062, 7.10502, 6.90371 | 6.951 | 14,387 | 368.14 | 11,754 | 28,504 | 0 |
+| 12k in two files | 1.82537, 1.79639, 1.78175 | 1.796 | 6,680 | 178.84 | 4,000 | 4,000 | 0 |
+| 10k identities | 1.99974, 2.05033, 1.93997 | 2.000 | 5,001 | 217.27 | 10,000 | 10,000 | 0 |
+
+| Investigation | Feature median s | Fit and calibration median s | Inference median s |
+| --- | ---: | ---: | ---: |
+| 10k | .04744 | .05134 | .01608 |
+| 100k | .20108 | .04913 | .42817 |
+| Two files | .04288 | .04902 | .03332 |
+| 10k identities | .08161 | .04906 | .08016 |
+
+Feature timing covers window construction for all roles after ingestion.
+Training includes preprocessing, calibration and metadata assembly.
+Inference includes linking and validated window construction. The full
+time also includes Python and numerical library startup, verified reads,
+sorting and deduplication of inputs, a separate rule and risk pass, final
+integrity checks and human rendering. Stage medians therefore do not sum
+to the full median. Generation, independent hashes and full JSON recounts
+are outside the timed region. The two-file workload uses split failures
+and successes for 2,000 identities. The last workload uses simultaneous
+successes for distinct IPv6 addresses and accounts.
+
+All 12 timed runs preserved the input SHA-256 digests. Four additional
+JSON runs confirmed the digests, event totals, rule counts, scored windows
+and anomaly counts. These repeated patterns produced no forest flags at
+the selected cutoff, so the timing omits heavy explanation volume. At
+100k the [Phase 5 same-Mac reference](risk-evaluation.md) was 30,096 events/s
+and 187.50 MiB. The complete ML path processed 52.2% fewer case events per
+second and used 180.64 MiB more peak RSS. This comparison includes the
+added baseline data, numerical libraries and both verification paths.

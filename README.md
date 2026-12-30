@@ -3,9 +3,9 @@
 LogSentinel is an offline security log forensics project. The goal is to help analysts
 trace suspicious activity across sources and review explainable investigation leads.
 
-Phase 5 ranks incidents and unmatched findings from verified local files for
-human review. Investigation priority is an ordinal aid. It cannot establish
-compromise. Machine learning, storage, reports and the dashboard remain future work.
+Phase 6 adds optional offline Isolation Forest analysis alongside the rules,
+incidents and risk queue. Scores support investigation and cannot establish
+compromise. Storage, reports and the dashboard remain future work.
 
 ## Development setup
 
@@ -115,7 +115,31 @@ high or critical severity finding if outside the preview. JSON includes all
 assessments, IDs and physical references. Protect stdout. Require exit 0 and
 a fully parsed document ending in `"complete": true`. Discard partial runs.
 
+## Review behavioral anomalies
+
+Use a fresh synthetic directory. The generator uses exclusive creation.
+Activate the virtual environment with the ML extra installed first.
+
+```sh
+python benchmarks/ml_data.py data/synthetic/ml
+logsentinel ml analyze --train-input data/synthetic/ml/training.jsonl --calibration-input data/synthetic/ml/calibration.jsonl --input data/synthetic/ml/holdout.jsonl --config configs/ml.toml
+```
+
+Repeat input flags for multiple local files. Without an explicit calibration
+file, the command reserves the last portion of training history. Use strictly
+later evidence for investigation. Models stay in memory. Protect `--json`
+output, which includes all windows, original findings and risk assessments.
+Only consume a complete document after exit 0. Keep reviewing rules even
+when there are no ML alerts. In the synthetic holdout the forest added a
+false alarm without improving recall.
+
 ## Project guide
+
+- [ML service and command](docs/ml-engine.md)
+- [Behavioral profiles and feature definitions](docs/ml-features.md)
+- [Model card and threshold calibration](docs/ml-methodology.md)
+- [ML trust boundary and limits](docs/ml-security.md)
+- [ML evaluation and benchmarks](docs/ml-evaluation.md)
 
 - [Risk engine, Python API and CLI](docs/risk-engine.md)
 - [Scoring assumptions and configuration](docs/risk-methodology.md)
