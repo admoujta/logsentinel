@@ -111,7 +111,6 @@ def _show_analysis(result: Analysis, elapsed: float, machine: bool) -> None:
     total = len(result.findings)
     if machine:
         report = dict(
-            complete=True,
             sha256=result.sha256,
             format=result.format,
             accepted=result.accepted,
@@ -127,7 +126,8 @@ def _show_analysis(result: Analysis, elapsed: float, machine: bool) -> None:
         for index, finding in enumerate(result.findings):
             encoded = json.dumps(finding.model_dump(mode="json"), ensure_ascii=True)
             typer.echo((", " if index else "") + encoded, nl=False)
-        typer.echo("]}")
+        # Never mark a truncated stream complete before its final finding.
+        typer.echo('], "complete": true}')
         return
 
     typer.echo(f"Complete  |  {elapsed:.3f} s  |  {result.format.value}")

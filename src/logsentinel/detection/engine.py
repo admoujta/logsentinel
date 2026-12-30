@@ -75,5 +75,7 @@ def analyze(
             duplicates,
             tuple(detector.findings),
         )
+    except MemoryError:
+        raise IncompleteAnalysis("memory_exhausted") from None
     finally:
         rows.clear()

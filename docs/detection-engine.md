@@ -97,7 +97,10 @@ are deterministic. Elapsed seconds vary. A JSON result includes the parser
 format and source digest. Use both with each physical ordinal to locate the
 record. Protect machine output as sensitive data. JSON escaping does not make
 labels safe for HTML, shell commands or spreadsheets. Read the entire JSON
-document and check the exit status before importing it.
+document and check the exit status before importing it. The success marker is
+written last. Truncated output is invalid and must be discarded. Recoverable
+allocation failures during detection report `memory_exhausted`. OS termination
+can prevent diagnostics entirely.
 
 Exit 0 indicates a completed analysis. On exit 1 the source had rejected
 records and the error includes accepted and rejected counts. Exit 2 covers
