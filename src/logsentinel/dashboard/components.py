@@ -82,9 +82,13 @@ def jump(**updates):
 
 
 def confirm(label):
-    agreed = st.checkbox("Confirm this action", key="confirm_" + label)
-    if st.form_submit_button(label, type="primary", key="submit_" + label):
+    ss = st.session_state
+    nonce = ss.get("nonce", 0)
+    suffix = label + ss.scope_key + str(nonce)
+    agreed = st.checkbox("Confirm this action", key="confirm_" + suffix)
+    if st.form_submit_button(label, type="primary", key="submit_" + suffix):
         if agreed:
+            ss.nonce = nonce + 1
             return True
         st.warning("Confirm the action before submitting.")
     return False

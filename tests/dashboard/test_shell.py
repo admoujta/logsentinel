@@ -28,3 +28,62 @@ def test_selection(seeded, monkeypatch):
         a.selectbox[1].select(svc.search(Query(view="runs", case_id=cid))[0]["run_id"]).run()
         assert len(a.get("plotly_chart")) == 4
     assert not b.run().get("plotly_chart")
+
+
+def go(a, icon):
+    a.button(key="nav_" + icon).click().run()
+    assert not a.exception and not a.error
+
+
+def button(a, label):
+    return next(b for b in a.button if b.label == label)
+
+
+def submit(a, label):
+    next(c for c in a.checkbox if c.key and c.key.startswith("confirm_" + label)).check()
+    button(a, label).click().run()
+    assert not a.exception
+
+
+def test_workflow(monkeypatch, tmp_path, seeded):
+    db = tmp_path / "workspace.db"
+    a = start(monkeypatch, db, seeded)
+    assert a.info
+    go(a, "settings")
+    button(a, "Initialize database").click().run()
+    assert a.warning and not db.exists()
+    submit(a, "Initialize database")
+    assert db.exists()
+    go(a, "folder_open")
+    payload = '<img src="https://invalid.example/" onerror="alert(1)">'
+    a.text_input[0].input(payload)
+    submit(a, "Create investigation")
+    cid = a.session_state["active"]
+    svc = Cases(db)
+    assert svc.show(cid).title == payload
+    assert payload not in str([x.proto.body for x in a.get("html")])
+    submit(a, "Apply transition")
+    assert svc.show(cid).status == "IN_PROGRESS"
+    next(x for x in reversed(a.text_input) if x.value == payload).input("Recovered")
+    submit(a, "Save metadata")
+    assert svc.show(cid).title == "Recovered"
+    button(a, "Inspect evidence").click().run()
+    for path in ("../danger", "edge-18-0.jsonl", "edge-18-0.jsonl"):
+        a.text_input[0].input(path)
+        submit(a, "Import source")
+        assert bool(a.error) == path.startswith(".")
+    assert "Existing digest" in a.success[0].value
+    assert len(svc.search(Query(view="sources", case_id=cid))) == 1
+    go(a, "folder_open")
+    submit(a, "Run analysis")
+    assert a.success
+    a.run()
+    assert len(svc.search(Query(view="runs", case_id=cid))) == 1
+    button(a, "Open run").click().run()
+    assert len(a.get("plotly_chart")) == 4
+    go(a, "history")
+    a.radio[0].set_value("FAILED").run()
+    assert not a.error
+    go(a, "settings")
+    submit(a, "Create backup")
+    assert len(list(tmp_path.glob("backups/*.backup"))) == 1

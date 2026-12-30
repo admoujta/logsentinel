@@ -7,7 +7,7 @@ from importlib.metadata import version
 
 import streamlit as st
 
-from logsentinel.dashboard import queries
+from logsentinel.dashboard import queries, workflows
 from logsentinel.dashboard.components import View, short, utc
 from logsentinel.dashboard.demo import PRIMARY
 from logsentinel.dashboard.launcher import PACKAGE, Workspace
@@ -17,6 +17,10 @@ from logsentinel.storage.queries import Query
 
 PAGES = {
     "Security Overview": ("space_dashboard", overview),
+    "Investigation Center": ("folder_open", workflows.investigations),
+    "Evidence Explorer": ("fingerprint", workflows.evidence),
+    "Audit & History": ("history", workflows.audit),
+    "System Settings": ("settings", workflows.settings),
 }
 
 
@@ -114,6 +118,11 @@ def render(work: Workspace):
             f'{escape(page)}</div>{badge}</div><div class="ls-note">{title}</div>'
         )
         st.button("Refresh", icon=":material/refresh:")
+    ss.scope_key = ".".join(
+        (v.case.case_id if v.case else "", v.run["run_id"] if v.run else "", page)
+    )
+    if "failure" in ss:
+        st.error(ss.pop("failure"))
     if "notice" in ss:
         st.success(ss.pop("notice"))
     if page != "System Settings":
