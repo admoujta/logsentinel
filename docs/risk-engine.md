@@ -1,0 +1,53 @@
+# Offline risk assessment
+
+Use the installed package with verified local inputs and an optional policy.
+
+```python
+from pathlib import Path
+
+from logsentinel.risk.config import load_config
+from logsentinel.risk.engine import assess
+
+policy = load_config(Path("configs/risk.toml"))
+case = assess([Path("data/synthetic/events.jsonl")], config=policy)
+for item in case.assessments:
+    print(item.score, item.classification, item.rule_ids)
+```
+
+## Verification and ranking
+
+The entry point accepts paths only. The [correlation service](correlation-engine.md)
+runs detection and grouping once per case with the same verification and
+work limits as before. A private preparation step uses full findings before
+the final descriptor replay, close and path checks. No preliminary assessment
+is returned. Rejected records, partial delivery, integrity failures, interruption
+or exhaustion invalidate the case. Discard the entire run on any exception.
+
+The ranker consumes each unique finding ID once, checking actual incident
+members against the verified inventory and rejecting missing or reused IDs.
+Every incident and every ungrouped finding receives one assessment. The
+assessment limit aborts the case before scoring. There is no truncation.
+All subjects share one queue sorted by descending score then ascending subject
+ID, including high-severity singletons. Ties convey equal priority. See the
+[scoring policy](risk-methodology.md) for details.
+
+Keep digest, corresponding parser format (same index in the result) and
+one-based original physical ordinal together. Membership IDs and rule IDs
+are in timeline order. References are the sorted union of detector samples.
+Repeated imports are checked but contribute once. Separate subjects can
+share records, for instance a spray and a burst. Never sum scores across
+subjects. Different digests can contain the same activity. No cross-export
+event identity or statistical independence is assumed.
+
+All upstream limitations apply. Use authorized immutable local copies on a
+trusted filesystem. Sequential final checks cannot guarantee an atomic
+multi-file snapshot. A writer could still alter one file after its last check.
+Digests cannot establish authenticity before acquisition or clock accuracy.
+A mistaken match can change priority. Verify business context and the original
+observations before escalation. No automated response or external lookup occurs.
+
+With F unique findings, R retained references, A assessments and L configured
+labels, additional ranking time is O(F + R + A log A + L) for bounded detector
+samples and expected hash operations, with O(F + R + A + L) additional space.
+This excludes upstream analysis and grouping. Limits are logical budgets,
+not process memory quotas.

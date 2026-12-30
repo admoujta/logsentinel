@@ -1,6 +1,6 @@
 """Publish a case only after every input passes analysis and final verification."""
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Mapping
 from contextlib import ExitStack
 from dataclasses import dataclass
 from itertools import islice
@@ -31,6 +31,15 @@ def correlate(
     paths: Iterable[Path], *, config: CorrelationConfig | None = None
 ) -> CorrelationResult:
     """Analyze every import, including copies. Only unique evidence contributes leads."""
+    return _verified_case(paths, config, lambda case, _: case)
+
+
+def _verified_case[T](
+    paths: Iterable[Path],
+    config: CorrelationConfig | None,
+    prepare: Callable[[CorrelationResult, Mapping[str, Analysis]], T],
+) -> T:
+    """Keep derived work private until the final descriptor and binding checks pass."""
     try:
         cfg = config or CorrelationConfig()
         paths = tuple(islice(paths, cfg.max_files + 1))
@@ -82,7 +91,17 @@ def correlate(
             grouped = _group(
                 (f for source_result in analyses.values() for f in source_result.findings), cfg
             )
-            # Keep the original descriptors open throughout grouping. ExitStack
+            case = CorrelationResult(
+                tuple(sorted(analyses)),
+                len(paths) - len(analyses),
+                events,
+                len(grouped.uncorrelated_ids) + sum(len(i.timeline) for i in grouped.incidents),
+                grouped.incidents,
+                grouped.uncorrelated_ids,
+                grouped.comparisons,
+            )
+            prepared = prepare(case, analyses)
+            # Keep descriptors open throughout grouping and preparation. ExitStack
             # also rechecks identities and path bindings before publication.
             for source in sources:
                 for _ in source.chunks:
@@ -91,14 +110,6 @@ def correlate(
         # Sweep the original bindings again. This is still a sequential check.
         for path, source in zip(paths, sources, strict=True):
             verify_binding(path, source)
-        return CorrelationResult(
-            tuple(sorted(analyses)),
-            len(paths) - len(analyses),
-            events,
-            len(grouped.uncorrelated_ids) + sum(len(i.timeline) for i in grouped.incidents),
-            grouped.incidents,
-            grouped.uncorrelated_ids,
-            grouped.comparisons,
-        )
+        return prepared
     except MemoryError:
         raise IncompleteAnalysis("memory_exhausted") from None
