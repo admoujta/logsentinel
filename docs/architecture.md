@@ -1,6 +1,6 @@
 # Architecture
 
-Phase 5 keeps one installable package under `src/logsentinel`. Typer handles
+Phase 6 keeps one installable package under `src/logsentinel`. Typer handles
 arguments and exit codes in `cli.py`. The ingestion service works independently
 of the CLI, so future interfaces can share validation and provenance rules.
 
@@ -82,6 +82,30 @@ frozen assessments. The public correlation result stays unchanged. Only
 successful verification releases either result. The CLI streams a completed
 case one subject at a time and writes the completion marker last. The
 [risk service](risk-engine.md) requires no additional library or persistent state.
+
+## Implemented optional anomaly analysis
+
+```mermaid
+flowchart TD
+  A[Open all historical and case files] --> B[Verify and partition complete UTC buckets]
+  B --> T[Fit historical profiles, scaling and Isolation Forest]
+  T --> C[Calibrate on later baseline samples]
+  C --> I[Score separate investigation windows]
+  B --> R[Run existing case rules, correlation and risk]
+  R --> J[Match physical trigger records]
+  I --> J
+  J --> V{All original files still verified?}
+  V -->|Yes| O[Return independent signals and unchanged priority]
+  V -->|No| X[Discard report]
+```
+
+The [ML service](ml-engine.md) holds a descriptor for every role through
+inference. The separate rule pass costs an additional read of case evidence
+and keeps the existing publication path intact. The feature pass buffers
+normalized rows under a case-wide budget. Only historical fitting buckets
+advance profiles. Calibration and case windows use frozen state. The numerical
+libraries are imported only for optional ML analysis. Evaluation labels live
+outside runtime analysis.
 
 ## Target system
 
