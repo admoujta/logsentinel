@@ -50,7 +50,9 @@ Keep unrelated environments in separate runs.
    Within one file, a lower ordinal breaks a tie.
 4. Search the matching queue newest first. Reject expired triggers and spans
    exceeding policy. For a same-file recovery, an LS-001 trigger must be at or
-   after its first observed failure. For LS-005, require every original burst
+   after its first observed failure, comparing UTC time and then physical
+   ordinal. An earlier sequence can end on the same clock tick. The default
+   recovery sample retains its first failure. For LS-005, require every burst
    ordinal in the same file's LS-003 failure sample. This guards against SSH
    groups with missing or mixed usernames. An off-hours success alone cannot
    corroborate such a burst.
@@ -60,6 +62,9 @@ Keep unrelated environments in separate runs.
    Emit one explanation per pair. No success re-enters the index. No connected
    component can grow through an intermediate member.
 
+Link explanations preserve the trigger gap to microsecond precision, identify
+optional IP matches and describe SSH corroboration. Latest compatible means
+the newest eligible pending burst under the deterministic ordering above.
 The greedy choice is deterministic and may pick the wrong burst. An incident
 contains two or three findings. Repeated failures across files cannot combine
 to meet a detection threshold. Overlapping exports with different bytes can

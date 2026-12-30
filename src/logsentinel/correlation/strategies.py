@@ -47,7 +47,11 @@ def _link(left: SecurityFinding, right: SecurityFinding, cfg: CorrelationConfig)
         and left.source_ips == right.source_ips
     ):
         codes.append("LC-002")
-        reason += " and source IP"
+        reason += (
+            " and source IP" if cfg.required_context == "ip_user_host" else " (optional IP matched)"
+        )
+    elif cfg.required_context == "user_host":
+        reason += " (IP optional)"
     if left.evidence_sha256 != right.evidence_sha256:
         codes.append("LC-006")
         reason += " across distinct digests"
@@ -55,7 +59,11 @@ def _link(left: SecurityFinding, right: SecurityFinding, cfg: CorrelationConfig)
         reason += ". Both rules reference the same successful record."
     else:
         gap = (right.last_observed - left.last_observed).total_seconds()
-        reason += f". Failure burst precedes success by {gap:g}s (limit {cfg.window_seconds}s)."
+        seconds = f"{gap:.6f}".rstrip("0").rstrip(".")
+        reason += f". Latest compatible burst precedes success by {seconds}s"
+        reason += f" (limit {cfg.window_seconds}s)."
+        if left.rule_id == "LS-005":
+            reason += " LS-003 corroborates every SSH burst record."
         if not gap:
             reason += " Physical order breaks the tie."
     return Link(
@@ -76,9 +84,14 @@ def _compatible(failure: SecurityFinding, success: SecurityFinding) -> bool:
             and failure.observed_count == len(failure.record_references)
             and set(failure.record_references) <= set(success.record_references[:-1])
         )
-    return not (
-        same_file and success.rule_id == "LS-003" and failure.last_observed < success.first_observed
-    )
+    if same_file and success.rule_id == "LS-003":
+        # Phase 3's default sample includes the first failure. Equal clock
+        # ticks can span a consumed sequence and a new one in physical order.
+        return (failure.last_observed, failure.record_references[-1]) >= (
+            success.first_observed,
+            success.record_references[0],
+        )
+    return True
 
 
 def _unique(findings: Iterable[SecurityFinding], cfg: CorrelationConfig) -> list[SecurityFinding]:
