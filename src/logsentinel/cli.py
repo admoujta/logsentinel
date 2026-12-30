@@ -363,3 +363,37 @@ def risk_command(
     with _case_errors(start, "risk_output_error"):
         result = assess(paths, config=load_risk_config(config) if config else None)
         _show_risk(result, perf_counter() - start, machine)
+
+
+ml_app = typer.Typer(no_args_is_help=True)
+app.add_typer(ml_app, name="ml", help="Offline behavioral anomaly analysis.")
+
+
+@ml_app.command("analyze")
+def ml_analyze_command(
+    train: Annotated[list[Path], typer.Option("--train-input", help="Earlier baseline file.")],
+    paths: Annotated[list[Path], typer.Option("--input", help="Investigation file.")],
+    calibration: Annotated[
+        list[Path] | None, typer.Option("--calibration-input", help="Later baseline file.")
+    ] = None,
+    config: Annotated[Path | None, typer.Option("--config", help="ML TOML settings.")] = None,
+    machine: Annotated[
+        bool, typer.Option("--json", help="Emit all windows and sensitive finding details.")
+    ] = False,
+) -> None:
+    """Fit on history, calibrate on later history and review separate evidence."""
+    from logsentinel.ml import config as settings
+    from logsentinel.ml import hybrid, output
+
+    start = perf_counter()
+    with _case_errors(start, "ml_analysis_error"):
+        try:
+            result = hybrid.analyze(
+                train,
+                paths,
+                calibration=calibration or (),
+                config=settings.load_config(config) if config else None,
+            )
+            output.show(result, perf_counter() - start, machine)
+        except (RuntimeError, ArithmeticError) as exc:
+            raise IngestionError("ml_analysis_error") from exc
