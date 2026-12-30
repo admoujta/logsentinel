@@ -1,14 +1,37 @@
 # Architecture
 
-Phase 1 uses a single installable package under `src/logsentinel`. The src layout
-makes tests exercise an installed distribution. The two independent modules are
-`cli.py` (Typer and package metadata) and `events.py` (Pydantic boundary model).
-The version command has no reason to load evidence or initialize storage.
+Phase 2 keeps one installable package under `src/logsentinel`. Typer handles
+arguments and exit codes in `cli.py`. The ingestion service works independently
+of the CLI, so future interfaces can share validation and provenance rules.
+
+## Implemented ingestion pipeline
+
+```mermaid
+flowchart TD
+  G[synthetic.py] -->|Exclusive create| F[Local file]
+  F --> H[evidence.py checks identity and hashes original bytes]
+  H --> B[Second pass hashes bounded chunks]
+  B --> R[framing.py separates lines or JSON elements]
+  R --> P[parsers.py decodes and maps fields]
+  P --> M{SecurityEvent v1}
+  M -->|Valid| A[Provisional event callback]
+  M -->|Rejected| D[Safe reason and ordinal]
+  A --> V{Final digest and identity checks}
+  D --> V
+  V -->|Match| S[Verified summary]
+  V -->|Mismatch| X[Abort and discard provisional results]
+```
+
+`ingestion.py` drives both passes. Only the final summary crosses the CLI
+boundary on a completed scan. Structural failures abort the scan. Per-record
+failures allow later records to be examined. Counters use fixed diagnostic
+labels and a bounded example list. The standalone validator uses the same
+code path without a consumer. See [format and security details](ingestion.md).
 
 ## Target system
 
-The diagram shows the intended local application. Only the CLI shell and event
-contract exist today. Add modules when they acquire behavior and tests.
+The diagram includes future services, storage and analysis. Phase 2 stops at
+normalized events and an in-memory summary.
 
 ```mermaid
 flowchart TD
