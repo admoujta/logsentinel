@@ -38,3 +38,18 @@ membership, ordering and provenance, with versioned domain snapshots for
 explanations. All derived writes and the completion audit share a transaction.
 Filesystem verification and database commit cannot be atomic across files.
 Work with authorized, immutable copies on a trusted local machine.
+
+## Lifecycle and imports
+
+Create an OPEN case, move it to IN_PROGRESS, then RESOLVED and CLOSED.
+Reopen either inactive state into IN_PROGRESS. Closure records UTC time
+and actor. Reopening clears those current fields and preserves history.
+Only active cases allow metadata edits, imports and new analyses. No
+application command deletes cases or history.
+
+The first import binds a digest to a parser and the absolute path of a
+local forensic copy. A verified identical reimport refreshes the locator,
+keeps the original import time and records DUPLICATE. Conflicting parsers
+fail. A changed file is a different source. Keep all registered copies
+available for reanalysis. Up to 150,000 events per source are inserted
+in batches of 512 in one transaction. Any rejection invalidates the import.
