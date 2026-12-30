@@ -5,8 +5,8 @@ validates one event at a time. Phase 2 preserves source-supplied identifiers.
 For missing identifiers it uses the SHA-256 of the original file and the one-based
 record position. The verified file digest and physical ordinal identify an input
 even when embedded IDs collide. See [ingestion](ingestion.md) for the precise
-position rules and accepted timestamp profile. A future case store will need to
-distinguish separate acquisitions of byte-identical files.
+position rules and accepted timestamp profile. The [case store](storage.md) counts identical
+bytes once per investigation. Record separate acquisition histories externally.
 
 | Field | Contract |
 | --- | --- |

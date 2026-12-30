@@ -22,6 +22,7 @@ copies of security logs. Development, demos and CI use synthetic inputs exclusiv
 | F5 | Identify behavioral anomalies | Fit only on supplied history and publish scores, thresholds, versioned numeric features and references after all checks | Phase 6 |
 | F5a | Preserve independent review | Retain every rule trigger and unchanged Phase 5 priority alongside statistical deviations and forest alerts | Phase 6 |
 | F5b | Evaluate anomaly detection | Compare four methods on separate labeled queues and verify core-only and ML installations | Phase 6 |
+| F5c | Preserve a local case | Verify migrations, scoped provenance, atomic runs, pagination, audit history and recovery | Phase 7 |
 | F6 | Explore a case | CLI and local dashboard agree on event counts for the same source and time interval | Planned |
 | F7 | Export incident reports | A local PDF includes scope, evidence references, uncertainty and analyst review notes | Planned |
 
@@ -45,4 +46,4 @@ A lead references the evidence digest and original physical positions. Phase 4 a
 [correlation checks and benchmark workloads](correlation-evaluation.md).
 Phase 5 adds [explainable investigation priority](risk-methodology.md). Phase 6 adds
 [behavioral evaluation](ml-evaluation.md) and [model safeguards](ml-security.md).
-Case persistence remains open.
+Phase 7 adds [local investigations](storage.md) and [persistence checks](storage-review.md).

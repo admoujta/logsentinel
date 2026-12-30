@@ -19,6 +19,9 @@ flowchart TD
     B --> J[Bounded stored queries and summary]
 ```
 
+See the [schema and dictionary](storage-schema.md) and the
+[security review and benchmark results](storage-review.md).
+
 ## Persistence contract
 
 Use native SQLite and packaged, ordered SQL migrations. Open connections
@@ -66,7 +69,7 @@ calibration remain external and their verified manifests are retained
 in the model card. No fitted object is stored.
 
 After staging, re-read all guarded blocks and recheck descriptors and
-paths before recording completion. Readers only see committed rows.
+paths before committing the provisional completion row. Readers only see committed rows.
 On failure roll back first. If the case and database remain available,
 write a FAILED run with zero results and a failure audit in a separate
 transaction. A lock, exhausted disk or hard kill can prevent that entry.
@@ -162,10 +165,82 @@ not predict how many findings a source will trigger. Default analysis limits
 are tighter. Plan separate cases if needed. The default policy permits 8 files,
 256 MiB, 200,000 total events, 60,000 findings, 30,000 incidents and 60,000
 assessments. ML also enforces its own combined history and case budgets.
-Each connection limits a SQLite value or encoded row to 1 MiB and database
+Each storage connection limits a SQLite value or encoded row to 1 MiB and database
 growth to 2 GiB. Reserve extra space for rollback files and backups.
 
 The success audit and completion update are staged before the last evidence
 sweep. They remain private until commit. The application checks database
 identity at open, before commit and at normal exit. These checks narrow the
 window for substitution. They cannot prevent an owner from racing SQLite.
+
+## Initialization and migrations
+
+Choose a private local POSIX directory owned by the operator. The filename
+must end in .db, .sqlite, .sqlite3 or .backup. New folders use mode 0700,
+new files 0600 subject to umask. Existing stores must be regular, personally
+owned, single-link files with no group or other access. Keep all ancestors
+trusted. The direct parent must have no group or world write permissions.
+Avoid symlinks, parent traversal, network mounts and shared scratch space.
+
+Only db init creates a database or upgrades an existing supported version.
+Installed SQL resources are read as bytes. Initialization sets application
+ID 0x4C534E54, applies 001 (tables) then 002 (indexes), records SHA-256
+checksums and sets user_version under one immediate transaction. On reopen
+the application rebuilds the expected schema in memory and compares it with
+sqlite_schema and the ordered migration ledger. Released migrations must
+remain byte-identical. Append a numbered migration and update SCRIPTS to
+extend the contract. SQL runs statement by statement without implicit commits.
+
+Run db status to validate the current schema, SQLite structural integrity
+and foreign keys. Back up with the matching release before upgrading.
+For upgrade_required run db init with the new release on a checked working
+copy. For foreign_database, unsupported_schema, migration_checksum,
+schema_mismatch, migration_failed or integrity_failed, preserve all files,
+verify the software and recover to a fresh path. An interrupted initialization
+can leave an empty reserved path. Never reuse it as a fresh database.
+
+## Concurrency, recovery and trust
+
+Application connections enable foreign keys, defensive mode, FULL synchronous
+writes and DELETE rollback journals. They disable trusted schema, extension
+loading and attached databases. No WAL is required. Use one local writer
+at a time. BEGIN IMMEDIATE covers replay, analysis and storage. Existing
+readers can see the prior committed state until SQLite needs exclusive
+access. A new opener refuses pre-existing journal, WAL or shared-memory
+paths, including symlinks. Other SQLite lock waits are bounded to 1500 ms.
+Finish other operations before retrying. The CLI has no background workers.
+
+Use SQLite's [online backup API](https://www.sqlite.org/backup.html)
+through the command below with a trusted source. It holds a consistent
+read transaction, copies 256 pages per step, checks a 120-second deadline
+between steps and validates the source and destination. The limit does
+not bound integrity scans or a stalled operating system call. Restore by
+backing up a validated snapshot to a **new** path. Existing destinations
+are refused. A failed operation may leave a partial private file. Only
+use a successfully completed and verified copy.
+
+```sh
+logsentinel db backup --db data/local/logsentinel.db --output backups/review.backup
+logsentinel db status --db backups/review.backup
+logsentinel db backup --db backups/review.backup --output data/local/restored.db
+logsentinel db status --db data/local/restored.db
+logsentinel case list --db data/local/restored.db
+```
+
+Backups contain sensitive normalized events, notes and original locators.
+They do not include source files. Preserve the originals separately. After
+moving a working copy, reimport verified identical files to rebind paths
+on active cases. If a sidecar persists after a crash, preserve the whole
+set for qualified recovery. Do not delete the journal, copy an active
+main file alone or try to force initialization. The CLI deliberately does
+not recover unknown sidecars. Restore the most recent verified snapshot
+to a separate path and reconcile later work against retained originals.
+
+Audit entries are append-only through the application. Actor labels are
+operator assertions, without authentication. Failed mutations within
+a known case receive best-effort entries. Invalid arguments, opening
+failures and ordinary reads do not. There is no owner-resistant log,
+access control between cases for a database reader, or encryption at rest.
+Use private accounts, protected volumes and trusted backup custody. Never
+open a database from an untrusted sender. Store evidence outside the
+database directory. Keep exports under an ignored private exports folder.
