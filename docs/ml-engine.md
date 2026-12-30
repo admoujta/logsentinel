@@ -55,5 +55,6 @@ files can change peer features and population identity.
 
 Treat JSON and any partial stdout as sensitive. Require exit 0 and a fully
 parsed document ending in the true complete marker. Exit 1 means rejected
-records and exit 2 covers handled input, dependency, resource and processing
+records, including rejections before valid rows. Gaps in an otherwise
+accepted replay fail as partial delivery. Exit 2 covers handled input, dependency, resource and processing
 errors. Never redirect onto evidence. Human review is always required.

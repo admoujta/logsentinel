@@ -121,6 +121,17 @@ def test_separation_and_bad_secondary(files, tmp_path):
     assert out.exit_code == 1 and not out.stdout and "private" not in out.stderr
 
 
+@pytest.mark.parametrize("role", [0, 1, 2])
+def test_rejected_record_before_valid_rows(files, role):
+    path = files[role]
+    invalid = b"private\n" + path.read_bytes()
+    path.write_bytes(invalid)
+    out = invoke(files, "--json")
+    assert out.exit_code == 1 and not out.stdout and "private" not in out.stderr
+    assert json.loads(out.stderr)["error"] == "rejected_records"
+    assert path.read_bytes() == invalid
+
+
 @pytest.mark.parametrize(
     "fault", ["replace", "modify", "memory", "interrupt", "partial", "invalid"]
 )

@@ -25,15 +25,17 @@ def _read(path: Path, digest: str, limits: Limits, remaining: int) -> tuple[Sour
     records: list[Row] = []
     seen = set()
     delivered = 0
+    contiguous = True
 
     def stage(n: int, event: SecurityEvent) -> None:
-        nonlocal delivered
+        nonlocal delivered, contiguous
         delivered += 1
         if delivered > remaining:
             raise IncompleteAnalysis("max_events")
-        # Preserve physical order for ties even when the file is unsorted.
+        # A rejected record also leaves a gap. Check the scan result first.
         if n != delivered:
-            raise IncompleteAnalysis("partial_replay")
+            contiguous = False
+            return
         o = Observation.capture(n, event)
         key = (o.timestamp, o.action, o.outcome, o.source_ip, o.user, o.host)
         if key not in seen:
@@ -45,7 +47,7 @@ def _read(path: Path, digest: str, limits: Limits, remaining: int) -> tuple[Sour
         raise IngestionError("source_changed")
     if summary.rejected:
         raise IncompleteAnalysis("rejected_records")
-    if not delivered or delivered != summary.accepted:
+    if not contiguous or not delivered or delivered != summary.accepted:
         raise IncompleteAnalysis("partial_replay")
     return Source(
         sha256=digest,
