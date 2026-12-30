@@ -1,0 +1,27 @@
+# Exact case-sensitive host and account labels. Keep private settings outside Git.
+critical_assets = []
+sensitive_accounts = []
+frequency_saturation = 8
+max_assessments = 60000
+
+[weights]
+severity = 40
+correlation = 25
+frequency = 20
+context = 15
+
+[thresholds]
+medium = 30
+high = 60
+critical = 80
+
+# All Phase 4 settings are supported. Repeated imports consume these budgets.
+[correlation]
+max_files = 8
+max_total_bytes = 268435456
+max_total_events = 200000
+max_total_findings = 60000
+max_candidate_comparisons = 500000
+max_incidents = 30000
+max_findings_per_incident = 3
+max_evidence_references = 30

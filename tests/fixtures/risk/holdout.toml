@@ -1,0 +1,17 @@
+# Same intent scale, new observations and separate identity namespace.
+cases = [
+  ["approved_key_rotation", "ssh", 6, 4, 0],
+  ["unknown_operator", "shared", 5, 6, 2],
+  ["unconfirmed_access", "recovery", 4, 13, 3],
+  ["mass_login_outage", "spray", 5, 12, 0],
+  ["unrecognized_client", "ssh", 8, 22, 3],
+  ["stale_password", "burst", 6, 8, 0],
+  ["service_health_check", "success", 0, 5, 0],
+  ["missing_inventory", "missing", 7, 9, 2],
+  ["retransmission", "duplicate", 3, 11, 0],
+  ["unapproved_spray", "spray", 5, 23, 3],
+  ["policy_rollout", "denials", 24, 13, 0],
+  ["unexpected_weekend", "weekend", 0, 15, 1],
+  ["unexplained_retries", "burst", 5, 18, 1],
+  ["unconfirmed_recovery", "recovery", 5, 20, 2],
+]

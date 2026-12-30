@@ -9,8 +9,16 @@ copies of security logs. Development, demos and CI use synthetic inputs exclusiv
 | --- | --- | --- | --- |
 | F1 | Identify the installed build | The version command prints the distribution version and exits successfully | Phase 1 |
 | F2 | Validate normalized events | The model preserves provenance, normalizes time to UTC and rejects malformed fields | Phase 1 |
-| F3 | Import local files | Count accepted and rejected records per source and preserve the original bytes | Planned |
-| F4 | Detect and correlate | A synthetic multi-event scenario yields a lead with rule ID, time window, rationale and linked records | Planned |
+| F3 | Import local files | Count accepted and rejected records per source and preserve the original bytes | Phase 2 |
+| F4 | Detect patterns in one file | Six configurable rules return deterministic leads with explanations, references, review steps and limitations | Phase 3 |
+| F4a | Reject incomplete analyses | No leads escape a failed verification, interrupted replay, rejected input or exceeded budget | Phase 3 |
+| F4b | Evaluate leads | Record scenario-level errors, runtime and peak resident memory on synthetic files | Phase 3 |
+| F4c | Correlate incidents | Group compatible authentication leads into deterministic, explained timelines with digest and ordinal pairs | Phase 4 |
+| F4d | Verify all sources | Withhold incidents on any failed analysis, integrity check or budget overrun. Count identical evidence once | Phase 4 |
+| F4e | Evaluate grouping | Measure pairwise and exact membership, merges, splits and singletons on controlled and verified synthetic inputs | Phase 4 |
+| F4f | Prioritize review | Rank each incident and unmatched finding once, with bounded factors, traceable references, unknown context and review steps | Phase 5 |
+| F4g | Publish safely | Fail closed on incomplete evidence or resource exhaustion and retain every subject in complete JSON | Phase 5 |
+| F4h | Evaluate ranking | Measure ranking errors on separate synthetic sets and verify source bytes across three trials per workload | Phase 5 |
 | F5 | Identify behavioral anomalies | Display the score, baseline scope, model version and contributing observations | Planned |
 | F6 | Explore a case | CLI and local dashboard agree on event counts for the same source and time interval | Planned |
 | F7 | Export incident reports | A local PDF includes scope, evidence references, uncertainty and analyst review notes | Planned |
@@ -27,5 +35,10 @@ copies of security logs. Development, demos and CI use synthetic inputs exclusiv
 | N6 | Maintainability | Run Ruff, formatting and Pytest against the installed package on Python 3.12 through 3.14 |
 | N7 | Analyst control | Verify findings explicitly state uncertainty. Never initiate blocking, exploitation or other automated response |
 
-Pipeline verification applies as components ship. Phase 1 checks cover the CLI and
-model only. Set performance targets after measuring representative synthetic cases.
+Pipeline verification applies as components ship. Phase 2 tests exercise source
+verification, bounded parsing, synthetic generation, normalization and CLI errors.
+The offline design assumes local storage. Enforcement of network isolation belongs
+to the operating environment. Phase 3 adds [detection tests and synthetic evaluation](evaluation.md).
+A lead references the evidence digest and original physical positions. Phase 4 adds
+[correlation checks and benchmark workloads](correlation-evaluation.md).
+Phase 5 adds [explainable investigation priority](risk-methodology.md). Case persistence remains open.

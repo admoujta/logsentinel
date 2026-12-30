@@ -1,14 +1,91 @@
 # Architecture
 
-Phase 1 uses a single installable package under `src/logsentinel`. The src layout
-makes tests exercise an installed distribution. The two independent modules are
-`cli.py` (Typer and package metadata) and `events.py` (Pydantic boundary model).
-The version command has no reason to load evidence or initialize storage.
+Phase 5 keeps one installable package under `src/logsentinel`. Typer handles
+arguments and exit codes in `cli.py`. The ingestion service works independently
+of the CLI, so future interfaces can share validation and provenance rules.
+
+## Implemented ingestion pipeline
+
+```mermaid
+flowchart TD
+  G[synthetic.py] -->|Exclusive create| F[Local file]
+  F --> H[evidence.py checks identity and hashes original bytes]
+  H --> B[Second pass hashes bounded chunks]
+  B --> R[framing.py separates lines or JSON elements]
+  R --> P[parsers.py decodes and maps fields]
+  P --> M{SecurityEvent v1}
+  M -->|Valid| A[Private outcome counters]
+  M -->|Rejected| D[Safe reason and ordinal]
+  A --> V{Final digest and identity checks}
+  D --> V
+  V -->|Match| S[Verified summary]
+  S -->|Optional Python consumer| C[Replay with per-block digest checks]
+  V -->|Mismatch| X[Abort and discard provisional results]
+```
+
+`ingestion.py` drives two source passes and optional replay. Only the final summary crosses the CLI
+boundary on a completed scan. Structural failures abort the scan. Per-record
+failures allow later records to be examined. Counters use fixed diagnostic
+labels and a bounded example list. The standalone validator uses the same
+code path without a consumer. See [format and security details](ingestion.md).
+
+## Implemented detection path
+
+```mermaid
+flowchart TD
+  C[Validated local TOML] --> E[Analysis limits and schedule]
+  R[Block-checked replay] --> B[Private observation buffer]
+  E --> B
+  B --> V{Full return, zero rejections and matching counts?}
+  V -->|No| X[Incomplete, no leads published]
+  V -->|Yes| S[Sort UTC then physical ordinal]
+  S --> D[Deduplicate equal-time observations]
+  D --> W[Bounded active windows and schedule rules]
+  W -->|Limit reached| X
+  W -->|All records processed| F[Immutable findings and summary]
+  F --> T[Human or JSON stdout]
+```
+
+The [detection engine](detection-engine.md) lives under `src/logsentinel/detection`.
+Only analysis buffers compact observations for arbitrary input order. The
+standalone validate and ingest commands retain their streaming behavior.
+
+## Implemented correlation path
+
+```mermaid
+flowchart TD
+  A[Repeated local inputs and validated policy] --> B[Open and fingerprint each source]
+  B --> C[Run complete Phase 3 analysis per import]
+  C --> D{All analyses and provenance valid?}
+  D -->|No| X[Incomplete, discard provisional results]
+  D -->|Yes| E[Deduplicate digests and sort unique leads]
+  E --> F[Index failure bursts and match success records]
+  F --> G[Build immutable incidents and unmatched IDs]
+  F -->|Budget exceeded| X
+  G --> H{All open sources still match?}
+  H -->|No| X
+  H -->|Yes| I[Publish result to caller]
+  I --> J[CLI summary or JSON with final completion marker]
+```
+
+The [correlation engine](correlation-engine.md) owns the multi-file lifetime.
+Its strategy module sees immutable findings and settings. Presentation, evidence
+access and detection stay outside the matcher. Each detection window still
+belongs to one source. Correlation never replays combined raw observations.
+
+## Implemented prioritization path
+
+The optional risk command uses the same private multi-file operation. Between
+grouping and final source checks, `risk/engine.py` verifies the partition against
+the original analyses, calls pure factor functions and sorts the resulting
+frozen assessments. The public correlation result stays unchanged. Only
+successful verification releases either result. The CLI streams a completed
+case one subject at a time and writes the completion marker last. The
+[risk service](risk-engine.md) requires no additional library or persistent state.
 
 ## Target system
 
-The diagram shows the intended local application. Only the CLI shell and event
-contract exist today. Add modules when they acquire behavior and tests.
+The diagram includes planned case services, persistence, dashboard and reporting.
 
 ```mermaid
 flowchart TD
@@ -52,7 +129,7 @@ flowchart LR
 Treat files and field contents as untrusted. Reject unsupported formats and
 ambiguous times explicitly. Record parser version, time assumptions and import
 counts in a case manifest. Mark interrupted imports incomplete and surface gaps
-during review. Order equal timestamps by source ID and record number.
+during review. Within each input, order equal timestamps by physical ordinal.
 
 Keep case data on the analyst's machine. Disable telemetry, use bundled assets,
 bind the future UI to loopback and escape displayed fields. Restrict exports to

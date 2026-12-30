@@ -1,0 +1,24 @@
+# Analyst intent per case. Unlisted findings represent separate activities.
+# The deploy agent and the night operator use the same service credentials.
+shared_service = []
+# A planned key rotation and the operator's successful retry are one session.
+maintenance = [["a5.5","a3.6","a4.6"]]
+# File b is a later unrelated process under the same identity.
+competing = [["a1.5","c4.1"]]
+# The success clock is slow. Investigators know it followed the failures.
+skew = [["a1.5","b4.1"]]
+missing_address = [["a1.5","b4.1"]]
+# Both exports include the same physical attempts, with different surrounding data.
+overlapping_exports = [["a1.5","b1.5","c4.1"]]
+# File b is a byte-for-byte copy, so there is only one failure identity.
+copied_file = [["a1.5","c4.1"]]
+# Two distinct retries have identical timestamps and payloads.
+duplicate_tick = [["a1.5","a3.6","a4.6"]]
+# The same captured row was actually duplicated in transit. Only four real attempts.
+retransmission = [["a3.6","a4.6"]]
+# Only the later session is related to the burst. Both use the same account.
+ambiguous_success = [["a1.5","c4.1"]]
+# Independent tenants behind a gateway with the same account suffix.
+tenant_gateway = []
+# Simultaneous independent off-hours sessions on one host.
+parallel = [["a1.5","c4.1"],["b1.5","c4.2"]]

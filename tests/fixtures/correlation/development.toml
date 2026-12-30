@@ -1,0 +1,11 @@
+# Each inner array is one intended incident. Unlisted leads are singletons.
+# a1.5 denotes file a, LS-001, physical trigger 5.
+retries = [["a1.5","a3.6","a4.6"]]
+gateway = []
+homonyms = []
+overlap = [["a3.7","a4.7"],["a3.8","a4.8"]]
+rotation = [["a1.5","b4.1"]]
+lost_ip = [["a1.5","b4.1"]]
+reordered = [["a1.6","a3.1","a4.1"]]
+chain = [["a1.5","b4.1"]]
+many_accounts = []
