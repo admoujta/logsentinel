@@ -115,6 +115,7 @@ a fully parsed document ending in `"complete": true`. Discard partial runs.
 
 - [Risk engine, Python API and CLI](docs/risk-engine.md)
 - [Scoring assumptions and configuration](docs/risk-methodology.md)
+- [Ranking evaluation and limitations](docs/risk-evaluation.md)
 
 - [Incident correlation, configuration and limits](docs/correlation-engine.md)
 - [Matching strategies and explanations](docs/correlation-strategies.md)
