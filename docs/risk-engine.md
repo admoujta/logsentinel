@@ -49,6 +49,8 @@ observations before escalation. No automated response or external lookup occurs.
 With F unique findings, R retained references, A assessments and L configured
 labels, additional ranking time is O(F + R + A log A + L) for bounded detector
 samples and expected hash operations, with O(F + R + A + L) additional space.
+A per-case cache holds up to 256 immutable factor breakdowns keyed only by
+counts, severity level and flags. Each subject keeps its own provenance.
 This excludes upstream analysis and grouping. Limits are logical budgets,
 not process memory quotas.
 

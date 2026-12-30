@@ -140,6 +140,8 @@ def test_urgent_singleton_beyond_preview(tmp_path):
             for i in range(5)
         )
     )
+    single = invoke(spray)
+    assert single.stdout.count("finding  LS-002") == 1
     result = invoke(path, "--input", spray)
     assert "Uncorrelated high or critical severity findings 1" in result.stdout
     assert "22. MEDIUM 42/100  finding  LS-002" in result.stdout

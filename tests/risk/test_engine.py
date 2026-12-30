@@ -98,6 +98,7 @@ def test_spray_missing_context_and_ties(tmp_path):
     assert spray.rule_ids == ("LS-002",) and spray.subject_type == "finding"
     assert spray.score == 42 and spray.factors.severity.points == 30
     assert spray.factors.correlation.points == 0
+    assert left.factors is right.factors and left.references != right.references
     assert left.score == right.score == 13 and left.subject_id < right.subject_id
     assert all(len(a.missing_context) == 2 for a in case.assessments)
     assert case.uncorrelated_findings == case.total_findings == 3

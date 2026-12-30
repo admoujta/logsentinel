@@ -2,6 +2,7 @@
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from functools import lru_cache, partial
 from pathlib import Path
 
 from logsentinel.correlation.engine import CorrelationResult, _verified_case
@@ -10,7 +11,7 @@ from logsentinel.detection.engine import Analysis
 from logsentinel.detection.models import SecurityFinding
 from logsentinel.detection.windows import IncompleteAnalysis
 from logsentinel.risk.config import RiskConfig
-from logsentinel.risk.factors import _evaluate
+from logsentinel.risk.factors import _evaluate, _signals
 from logsentinel.risk.models import RiskAssessment
 
 
@@ -36,6 +37,8 @@ def _prioritize(
     policy_id = policy.policy_id
     assets = frozenset(policy.critical_assets)
     accounts = frozenset(policy.sensitive_accounts)
+    # Share only immutable breakdowns within this run. Keys contain no labels or IDs.
+    evaluate = lru_cache(maxsize=256)(partial(_evaluate, policy))
     ranked = []
 
     def add(subject: SecurityIncident | SecurityFinding) -> None:
@@ -55,7 +58,7 @@ def _prioritize(
         for member in members:
             if remaining.pop(member.finding_id, None) != member:
                 raise IncompleteAnalysis("invalid_partition")
-        factors, missing = _evaluate(members, policy, assets, accounts)
+        factors, missing = evaluate(_signals(members, assets, accounts))
         ranked.append(
             RiskAssessment(
                 policy_id=policy_id,
