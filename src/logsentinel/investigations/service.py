@@ -1,5 +1,6 @@
 """Coordinate case changes and a separate best-effort failure audit after rollback."""
 
+import json
 import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager, suppress
@@ -22,6 +23,7 @@ from logsentinel.risk.config import RiskConfig
 from logsentinel.storage import repositories as repo
 from logsentinel.storage import results
 from logsentinel.storage.connection import StoreError, connect, transaction
+from logsentinel.storage.queries import Query, page, summary
 
 
 class Cases:
@@ -116,3 +118,20 @@ class Cases:
             info = analysis.execute(db, run, policy, train, calibration)
             repo.audit(db, case_id, self.actor, "ml", run_id=run.run_id)
             return info
+
+    def search(self, query: Query) -> list[dict]:
+        with connect(self.path) as db, transaction(db, write=False):
+            if query.case_id:
+                repo.lookup(db, query.case_id)
+            return page(db, query)
+
+    def export(self, case_id: str) -> dict:
+        with self._change(case_id, "export") as (db, case):
+            data = case.model_dump(
+                include={"case_id", "status", "priority", "created", "modified", "closed"}
+            )
+            data.update(summary(db, case_id))
+            if len(json.dumps(data)) > 8192:
+                raise StoreError("export_limit")
+            repo.audit(db, case_id, self.actor, "export")
+            return data

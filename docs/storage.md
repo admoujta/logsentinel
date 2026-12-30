@@ -71,3 +71,17 @@ On failure roll back first. If the case and database remain available,
 write a FAILED run with zero results and a failure audit in a separate
 transaction. A lock, exhausted disk or hard kill can prevent that entry.
 There is no automatic retry or result reuse.
+
+## Stored reads
+
+Use Cases.search with a validated Query. Pages default to 25 rows,
+accept 1–100 with offsets 0–2,000,000 and cap serialized result payloads
+at 4 MiB per page. Use smaller pages for large explanations. Fixed order
+includes unique tie breakers. A page has one read transaction. Concurrent
+inserts can shift offsets between requests, so use a fixed run for review.
+Digest and incident membership filters use case-scoped association queries.
+
+Cases.export prepares a summary of at most 8 KiB with lifecycle dates,
+priority, counts and the latest completed run. Counts across runs are
+never added. The audit records summary preparation, not delivery to a
+downstream consumer. No paths, notes, evidence content or actors appear.
