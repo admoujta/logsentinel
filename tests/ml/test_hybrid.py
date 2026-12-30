@@ -193,3 +193,75 @@ def test_rule_boundary(files, monkeypatch):
     monkeypatch.setattr(sources, "ingest", altered)
     result = invoke([a, b, c])
     assert result.exit_code == 2 and json.loads(result.stderr)["error"] == "source_changed"
+
+
+def test_unsupported_histories_and_exact_file_budget(files, tmp_path):
+    a, _, c = files
+    with pytest.raises(IncompleteAnalysis, match="input_count"):
+        hybrid.analyze([], [c])
+    with pytest.raises(IncompleteAnalysis, match="max_bytes"):
+        hybrid.analyze([a], [c], config=MLConfig(max_bytes=a.stat().st_size))
+    single = write(tmp_path / "one.jsonl", 1, 1)
+    with pytest.raises(IncompleteAnalysis, match="insufficient_training"):
+        hybrid.analyze([single], [c])
+    copy = tmp_path / "one.json"
+    copy.write_bytes(single.read_bytes().strip())
+    single.write_bytes(copy.read_bytes())
+    with pytest.raises(IncompleteAnalysis, match="conflicting_analysis"):
+        hybrid.analyze([single, copy], [c])
+
+
+def test_gapped_delivery_and_inconsistent_reads(files, monkeypatch):
+    from logsentinel.evidence import IngestionError
+
+    a, b, c = files
+    ingest = sources.ingest
+
+    def wrong(path, *, on_event, **kw):
+        return ingest(path, on_event=lambda n, event: on_event(n + 1, event), **kw)
+
+    monkeypatch.setattr(sources, "ingest", wrong)
+    with pytest.raises(IncompleteAnalysis, match="partial_replay"):
+        hybrid.analyze([a], [c], calibration=[b])
+    monkeypatch.setattr(sources, "ingest", ingest)
+    read = sources._read
+
+    def inconsistent(path, *args):
+        source, rows = read(path, *args)
+        return source.model_copy(update={"records": source.records + 1}), rows
+
+    monkeypatch.setattr(sources, "_read", inconsistent)
+    with pytest.raises(IngestionError, match="source_changed"):
+        hybrid.analyze([a], [c], calibration=[b])
+
+
+def test_dormant_account_and_ambiguous_cold_start(files, tmp_path):
+    from pydantic import ValidationError
+
+    a, b, c = files
+    record = json.loads(a.read_text().splitlines()[0])
+    record.update(timestamp="2025-07-02T10:00:00Z")
+    cold = record | {"host": "another", "source_ip": "192.0.2.2"}
+    c.write_text(json.dumps(record) + "\n" + json.dumps(cold))
+    observed, new = hybrid.analyze([a], [c], calibration=[b]).windows
+    assert observed.values[-1] > 150 and "account" in observed.established_profiles
+    assert new.values[-1] == 0 and not new.established_profiles
+    with pytest.raises(ValidationError, match="duplicate window member"):
+        ScoredWindow.model_validate(
+            observed.model_dump(exclude_computed_fields=True) | {"ordinals": (1, 1)}
+        )
+    result = CliRunner().invoke(app, ["ml", "analyze", "--train-input", str(a), "--input", str(c)])
+    assert result.exit_code == 0 and "Later training buckets" in result.stdout
+
+
+def test_lost_trigger_aborts(files, monkeypatch):
+    original = hybrid.extract
+
+    def missing(rows, *args, **kwargs):
+        windows = original(rows, *args, **kwargs)
+        return windows[:-1] if len(windows) == 24 else windows
+
+    monkeypatch.setattr(hybrid, "extract", missing)
+    result = invoke(files, "--json")
+    assert result.exit_code == 2 and json.loads(result.stderr)["error"] == "unmatched_rule_trigger"
+    assert not result.stdout
