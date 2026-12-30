@@ -7,8 +7,8 @@ from pydantic import AwareDatetime, Field, FiniteFloat, computed_field, model_va
 
 from logsentinel.correlation.models import Frozen
 from logsentinel.detection.models import Digest, Ordinal
-from logsentinel.ml.config import MLConfig
-from logsentinel.ml.features import NAMES, SCHEMA
+from logsentinel.ml.config import BehaviorConfig, MLConfig
+from logsentinel.ml.features import BEHAVIOR, NAMES, SCHEMA
 
 Score = Annotated[FiniteFloat, Field(ge=0, le=1)]
 Nonnegative = Annotated[FiniteFloat, Field(ge=0)]
@@ -108,3 +108,28 @@ class ScoredWindow(Frozen):
         if self.score > self.threshold:
             return "corroborated" if self.finding_ids else "ml_only"
         return "rule_only" if self.finding_ids else "neither"
+
+
+class BehaviorCard(ModelCard):
+    algorithm: Literal["OneClassSVM/1.0"] = "OneClassSVM/1.0"
+    schema_id: str = "failure-behavior/1.0"
+    features: tuple[str, ...] = BEHAVIOR
+    config: BehaviorConfig
+    threshold: FiniteFloat
+    kernel: Literal["rbf"] = "rbf"
+    gamma: Literal["scale"] = "scale"
+    nu: float = 0.05
+    cache_mib: int = 32
+    max_iterations: int = 10000
+    support_vectors: Ordinal
+
+
+class BehaviorWindow(ScoredWindow):
+    schema_id: str = "failure-behavior/1.0"
+    score: FiniteFloat
+    threshold: FiniteFloat
+    values: tuple[Nonnegative, ...] = Field(min_length=len(BEHAVIOR), max_length=len(BEHAVIOR))
+    limitations: tuple[str, ...] = (
+        "Deviations describe failure interactions. They cannot establish cause.",
+        "Activity without authentication failures maps to the same vector. Review rules.",
+    )

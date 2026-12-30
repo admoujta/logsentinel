@@ -58,3 +58,12 @@ parsed document ending in the true complete marker. Exit 1 means rejected
 records, including rejections before valid rows. Gaps in an otherwise
 accepted replay fail as partial delivery. Exit 2 covers handled input, dependency, resource and processing
 errors. Never redirect onto evidence. Human review is always required.
+
+## Optional failure-focused experiment
+
+With the same three input roles as above, replace the configuration option
+with `--config configs/ml-svm.toml`, or pass `BehaviorConfig()` from
+`logsentinel.ml.config` to the Python service. This explicitly selects the
+[experimental SVM](ml-methodology.md). Apply the same trigger join and
+completion checks to either model. Use the returned feature order and
+algorithm identifier when reading JSON. Each model has its own score scale.

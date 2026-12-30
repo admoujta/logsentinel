@@ -27,6 +27,20 @@ NAMES = (
     "account_volume_shift",
     "account_idle_days",
 )
+BEHAVIOR = (
+    "failures",
+    "failures_per_success_plus_one",
+    "failures_times_gap",
+    "failures_times_accounts",
+    "failures_times_additional_sources",
+)
+
+
+def behavior(values: tuple[float, ...]) -> tuple[float, ...]:
+    failures, _, ratio, accounts, peers, _, gap = values[:7]
+    return failures, ratio, failures * gap, failures * accounts, failures * max(peers - 1, 0)
+
+
 type Key = tuple[str, ...]
 type Row = tuple[str, Observation]
 

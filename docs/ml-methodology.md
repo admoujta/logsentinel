@@ -48,3 +48,32 @@ identifies a recipe within the recorded environment, not a signed model
 artifact. Exact floating-point reproduction across hardware, library versions
 or implementations is not guaranteed. Reassess behavior after drift and
 explicitly select fresh evidence before retraining.
+
+## Experimental OneClassSVM/1.0 model card
+
+The [Phase 6.1 comparison](ml-study.md) selected a five-column failure
+projection and a 99th-percentile cutoff for the **hybrid** on development.
+Use [ml-svm.toml](../configs/ml-svm.toml) to opt in. The default forest,
+its feature schema and its policy file remain unchanged. The behavior
+schema is `failure-behavior/1.0`. Its values follow the five-column order
+in the study. Deviations and the statistical comparator use that same space.
+
+Use the same verified UTC partitions, robust preprocessing, higher quantile
+and strict comparison as the forest. Fit on 32–1,024 training windows, with
+at least eight separate calibration windows. At least 101 calibration windows
+are advisable because smaller sets can put the cutoff at the maximum.
+An entirely constant projection fails. Use a five-minute window, RBF kernel,
+gamma set to scale, nu 0.05, a 32 MiB cache and at most 10,000 iterations.
+Failure to converge or nonfinite output aborts the run. The score is the
+negative of the raw SVM score_samples value and can be negative. Compare it
+only with its own calibrated cutoff. Nu does not specify an alert rate.
+
+The model card records the number of support vectors and effective fitting
+size. Inherited seed, tree and sample-size fields remain fixed at their
+legacy defaults and have no effect on this estimator. A manual threshold
+is unsupported. The learned boundary is local to this population. Never
+transfer a study cutoff to other evidence. A high anomaly score cannot
+establish malicious intent. All windows without authentication failures
+share the zero vector. Benign changes in collection cadence, multi-user
+gateways and shifts in routine authentication can cause mass alerts.
+Keep all deterministic leads and validate the workload before deployment.

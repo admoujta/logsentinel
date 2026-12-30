@@ -7,12 +7,12 @@ from logsentinel.detection.models import SecurityFinding
 from logsentinel.detection.windows import IncompleteAnalysis
 from logsentinel.ml.explainability import describe
 from logsentinel.ml.features import Window
-from logsentinel.ml.models import ModelCard, ScoredWindow, Source
-from logsentinel.ml.training import Fitted
+from logsentinel.ml.models import BehaviorWindow, ModelCard, ScoredWindow, Source
+from logsentinel.ml.training import Boundary, Fitted
 
 
 def infer(
-    model: Fitted,
+    model: Fitted | Boundary,
     card: ModelCard,
     windows: list[Window],
     findings: tuple[SecurityFinding, ...],
@@ -26,6 +26,7 @@ def infer(
     scores, scaled = model.scores(windows)
     if (scores > card.threshold).sum() > card.config.max_anomalies:
         raise IncompleteAnalysis("max_anomalies")
+    window_type = BehaviorWindow if isinstance(model, Boundary) else ScoredWindow
     result = []
     model_id = card.model_id
     population = "/".join(f"{s.sha256}/{s.format}" for s in sources)
@@ -35,7 +36,7 @@ def infer(
             sorted(uid for n in window.ordinals for uid in triggers.pop((window.digest, n), ()))
         )
         result.append(
-            ScoredWindow(
+            window_type(
                 model_id=model_id,
                 population_id=population_id,
                 subject_scope=window.scope,
@@ -49,7 +50,7 @@ def infer(
                 score=float(score),
                 threshold=card.threshold,
                 statistical_score=float(abs(delta).max()),
-                deviations=describe(window, model.scaling.median, delta)
+                deviations=describe(window, model.scaling.median, delta, card.features)
                 if score > card.threshold
                 else (),
                 finding_ids=links,

@@ -7,12 +7,12 @@ from logsentinel.ml.models import Deviation
 
 
 def describe(
-    window: Window, median: Sequence[float], scaled: Sequence[float]
+    window: Window, median: Sequence[float], scaled: Sequence[float], names: tuple[str, ...] = NAMES
 ) -> tuple[Deviation, ...]:
-    order = sorted(range(len(NAMES)), key=lambda i: -abs(scaled[i]))
+    order = sorted(range(len(names)), key=lambda i: -abs(scaled[i]))
     return tuple(
         Deviation(
-            feature=NAMES[i],
+            feature=names[i],
             observed=window.values[i],
             training_median=float(median[i]),
             scaled_delta=float(scaled[i]),

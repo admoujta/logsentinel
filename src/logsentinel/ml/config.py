@@ -2,7 +2,7 @@
 
 import tomllib
 from pathlib import Path
-from typing import Self
+from typing import Literal, Self
 
 from pydantic import Field, model_validator
 
@@ -32,10 +32,22 @@ class MLConfig(Frozen):
         return self
 
 
+class BehaviorConfig(MLConfig):
+    algorithm: Literal["behavior_svm"] = "behavior_svm"
+    percentile: int = Field(default=99, ge=99, le=99)
+    window_minutes: int = Field(default=5, ge=5, le=5)
+    threshold: None = None
+    trees: int = Field(default=100, ge=100, le=100)
+    seed: int = Field(default=42, ge=42, le=42)
+    sample_size: int = Field(default=256, ge=256, le=256)
+
+
 def load_config(path: Path) -> MLConfig:
     try:
         with evidence(path, Limits(file_bytes=65536)) as source:
             raw = b"".join(source.chunks)
-        return MLConfig.model_validate(tomllib.loads(raw.decode("utf-8")))
+        data = tomllib.loads(raw.decode("utf-8"))
+        policy = BehaviorConfig if "algorithm" in data else MLConfig
+        return policy.model_validate(data)
     except (IngestionError, ValueError, RecursionError, OverflowError):
         raise IngestionError("invalid_ml_config") from None

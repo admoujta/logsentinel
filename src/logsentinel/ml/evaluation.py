@@ -18,7 +18,8 @@ class Decision:
 def decisions(report: Report, grades: list[int]) -> dict[str, list[Decision]]:
     """Link existing risk by finding ID without adding points for repeated triggers."""
     risk = {uid: a.score for a in report.risk.assessments for uid in a.finding_ids}
-    methods = {key: [] for key in ("rules", "statistical", "forest", "hybrid")}
+    method = "svm" if report.model.algorithm == "OneClassSVM/1.0" else "forest"
+    methods = {key: [] for key in ("rules", "statistical", method, "hybrid")}
     for w, grade in zip(report.windows, grades, strict=True):
         rule = bool(w.finding_ids)
         priority = max((risk[uid] for uid in w.finding_ids), default=0)
@@ -31,7 +32,7 @@ def decisions(report: Report, grades: list[int]) -> dict[str, list[Decision]]:
                 (w.statistical_score,),
             )
         )
-        methods["forest"].append(Decision(grade, ml, (w.score,)))
+        methods[method].append(Decision(grade, ml, (w.score,)))
         methods["hybrid"].append(
             Decision(grade, rule or ml, (rule or ml, rule and ml, priority, w.score))
         )

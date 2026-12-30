@@ -6,6 +6,7 @@ from collections import Counter
 import typer
 
 from logsentinel.ml.hybrid import Report
+from logsentinel.ml.models import BehaviorCard
 
 
 def show(report: Report, elapsed: float, machine: bool) -> None:
@@ -58,10 +59,17 @@ def show(report: Report, elapsed: float, machine: bool) -> None:
             )
         else:
             typer.echo("Calibration  Later training buckets")
-    typer.echo(
-        f"Isolation Forest  {cfg.trees} trees  seed {cfg.seed}  samples {card.effective_samples}  "
-        f"threshold {card.threshold:.6f}"
-    )
+    if isinstance(card, BehaviorCard):
+        typer.echo(
+            f"Experimental One-Class SVM  support vectors {card.support_vectors}  "
+            f"threshold {card.threshold:.6f}"
+        )
+    else:
+        typer.echo(
+            f"Isolation Forest  {cfg.trees} trees  seed {cfg.seed}  "
+            f"samples {card.effective_samples}  "
+            f"threshold {card.threshold:.6f}"
+        )
     typer.echo(
         f"Features {len(card.features)}  Window {cfg.window_minutes} min  "
         f"Fit {card.fit_windows}  Calibration {card.calibration_windows}"

@@ -1,7 +1,7 @@
 """Run both pipelines on immutable copies and link findings to their trigger windows."""
 
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from platform import python_version
 from time import perf_counter
@@ -11,9 +11,9 @@ from logsentinel.detection.engine import Analysis
 from logsentinel.detection.models import SecurityFinding
 from logsentinel.detection.windows import IncompleteAnalysis
 from logsentinel.evidence import IngestionError
-from logsentinel.ml.config import MLConfig
-from logsentinel.ml.features import Profiles, extract
-from logsentinel.ml.models import ModelCard, ScoredWindow, Source
+from logsentinel.ml.config import BehaviorConfig, MLConfig
+from logsentinel.ml.features import Profiles, behavior, extract
+from logsentinel.ml.models import BehaviorCard, ModelCard, ScoredWindow, Source
 from logsentinel.ml.sources import verified
 from logsentinel.risk.config import RiskConfig
 from logsentinel.risk.engine import RiskResult, _prioritize
@@ -67,7 +67,7 @@ def analyze(
         import sklearn
 
         from logsentinel.ml.inference import infer
-        from logsentinel.ml.training import calibrate, fit
+        from logsentinel.ml.training import calibrate, fit, fit_boundary
     except ImportError:
         raise IncompleteAnalysis("ml_dependencies_missing") from None
     cfg = config or MLConfig()
@@ -86,12 +86,26 @@ def analyze(
             test = extract(case.rows, cfg, profiles, fit=False)
             for part in (training, development, case):
                 part.rows.clear()
+            if isinstance(cfg, BehaviorConfig):
+                for partition in (learn, valid, test):
+                    for i, w in enumerate(partition):
+                        partition[i] = replace(w, values=behavior(w.values))
+                del partition
             feature_seconds = perf_counter() - start
 
             start = perf_counter()
-            model = fit(learn, cfg)
+            if isinstance(cfg, BehaviorConfig):
+                model = fit_boundary(learn)
+                card_type = BehaviorCard
+                details = dict(
+                    effective_samples=len(learn), support_vectors=len(model.estimator.support_)
+                )
+            else:
+                model = fit(learn, cfg)
+                card_type = ModelCard
+                details = dict(effective_samples=model.forest.max_samples_)
             threshold, statistical = calibrate(model, valid, cfg)
-            card = ModelCard(
+            card = card_type(
                 config=cfg,
                 python=python_version(),
                 numpy=numpy.__version__,
@@ -105,7 +119,7 @@ def analyze(
                 fit_windows=len(learn),
                 calibration_windows=len(valid),
                 profiles=len(profiles),
-                effective_samples=model.forest.max_samples_,
+                **details,
                 threshold=threshold,
                 statistical_threshold=statistical,
             )

@@ -8,9 +8,9 @@ from logsentinel.detection.windows import IncompleteAnalysis
 from logsentinel.ml.features import NAMES, Window
 
 
-def matrix(windows: list[Window]) -> np.ndarray:
+def matrix(windows: list[Window], width: int = len(NAMES)) -> np.ndarray:
     data = np.asarray([w.values for w in windows], dtype=np.float64)
-    if data.shape != (len(windows), len(NAMES)) or not np.isfinite(data).all() or (data < 0).any():
+    if data.shape != (len(windows), width) or not np.isfinite(data).all() or (data < 0).any():
         raise IncompleteAnalysis("invalid_features")
     return data
 
