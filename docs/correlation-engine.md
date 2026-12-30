@@ -26,7 +26,9 @@ for incident in case.incidents:
    digest, positive accepted count, zero rejections and in-range references
    to that same digest. No public operation accepts precomputed finding JSON.
 3. Count each distinct digest once. Check repeated imports too and reject
-   conflicting parser selections. Copies consume work budgets. The reported
+   conflicting parser selections or inconsistent analyses of identical bytes.
+   Duplicate finding IDs count once in the result. Every generated lead,
+   including copies, consumes the workload budget. The reported
    event count includes accepted records before per-source duplicate suppression
    and excludes repeated imports. Different digests may still overlap in content.
 4. Apply [the matching policy](correlation-strategies.md) in private memory.

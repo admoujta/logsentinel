@@ -10,6 +10,7 @@ from logsentinel.correlation.engine import correlate
 from logsentinel.detection import engine as detection
 from logsentinel.detection.windows import IncompleteAnalysis
 from logsentinel.evidence import IngestionError
+from logsentinel.parsers import Format
 from logsentinel.synthetic import generate
 
 
@@ -104,7 +105,7 @@ def test_abort_before_grouping(inputs, monkeypatch, case):
         # format result to test the boundary irrespective of parser framing.
         a = b
         actual = engine.analyze
-        results = iter([actual(b), replace(actual(b), format=engine.Format.JSON)])
+        results = iter([actual(b), replace(actual(b), format=Format.JSON)])
         monkeypatch.setattr(engine, "analyze", lambda *a, **kw: next(results))
     monkeypatch.setattr(detection, "ingest", fault)
     monkeypatch.setattr(engine, "_group", lambda *a: pytest.fail("partial analysis"))

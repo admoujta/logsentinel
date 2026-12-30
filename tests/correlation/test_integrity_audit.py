@@ -2,6 +2,7 @@
 
 import json
 from contextlib import contextmanager
+from dataclasses import replace
 
 import pytest
 from typer.testing import CliRunner
@@ -51,3 +52,23 @@ def test_memory_exhaustion_during_input_enumeration():
 
     with pytest.raises(IncompleteAnalysis, match="^memory_exhausted$"):
         engine.correlate(unavailable())
+
+
+def test_repeated_findings_do_not_inflate_case_counts(tmp_path, monkeypatch):
+    path = tmp_path / "sample.jsonl"
+    generate(path, 8)
+    baseline = engine.correlate([path])
+    analysis = engine.analyze(path)
+    doubled = replace(analysis, findings=analysis.findings * 2)
+    monkeypatch.setattr(engine, "analyze", lambda *args, **kwargs: doubled)
+    assert engine.correlate([path]) == baseline
+
+
+def test_conflicting_repeated_analysis_withholds_report(tmp_path, monkeypatch):
+    path = tmp_path / "sample.jsonl"
+    generate(path, 8)
+    analysis = engine.analyze(path)
+    imports = iter([analysis, replace(analysis, findings=analysis.findings[:-1])])
+    monkeypatch.setattr(engine, "analyze", lambda *args, **kwargs: next(imports))
+    with pytest.raises(IncompleteAnalysis, match="conflicting_analysis"):
+        engine.correlate([path, path])

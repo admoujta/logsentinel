@@ -10,11 +10,10 @@ from logsentinel.correlation.config import CorrelationConfig
 from logsentinel.correlation.models import SecurityIncident
 from logsentinel.correlation.strategies import _group
 from logsentinel.detection.config import DetectionConfig
-from logsentinel.detection.engine import analyze
+from logsentinel.detection.engine import Analysis, analyze
 from logsentinel.detection.windows import IncompleteAnalysis
 from logsentinel.evidence import IngestionError, Limits, evidence, verify_binding
 from logsentinel.ingestion import DEFAULT_LIMITS
-from logsentinel.parsers import Format
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,8 +38,7 @@ def correlate(
             raise IncompleteAnalysis("input_count")
         with ExitStack() as stack:
             sources = []
-            formats: dict[str, Format] = {}
-            findings = []
+            analyses: dict[str, Analysis] = {}
             events = 0
             remaining_bytes = cfg.max_total_bytes
             remaining_events = cfg.max_total_events
@@ -71,15 +69,19 @@ def correlate(
                 remaining_findings -= len(result.findings)
                 if remaining_findings < 0:
                     raise IncompleteAnalysis("max_total_findings")
-                if source.sha256 in formats:
-                    if formats[source.sha256] != result.format:
+                if source.sha256 in analyses:
+                    previous = analyses[source.sha256]
+                    if previous.format != result.format:
                         raise IncompleteAnalysis("conflicting_format")
+                    if previous != result:
+                        raise IncompleteAnalysis("conflicting_analysis")
                     continue
-                formats[source.sha256] = result.format
+                analyses[source.sha256] = result
                 events += result.accepted
-                findings.extend(result.findings)
 
-            grouped = _group(findings, cfg)
+            grouped = _group(
+                (f for source_result in analyses.values() for f in source_result.findings), cfg
+            )
             # Keep the original descriptors open throughout grouping. ExitStack
             # also rechecks identities and path bindings before publication.
             for source in sources:
@@ -90,10 +92,10 @@ def correlate(
         for path, source in zip(paths, sources, strict=True):
             verify_binding(path, source)
         return CorrelationResult(
-            tuple(sorted(formats)),
-            len(paths) - len(formats),
+            tuple(sorted(analyses)),
+            len(paths) - len(analyses),
             events,
-            len(findings),
+            len(grouped.uncorrelated_ids) + sum(len(i.timeline) for i in grouped.incidents),
             grouped.incidents,
             grouped.uncorrelated_ids,
             grouped.comparisons,
