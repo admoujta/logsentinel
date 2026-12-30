@@ -140,3 +140,46 @@ Four comparable pairs tied in the default run and three in the controlled
 run. One inversion in each came from tie order. These deliberately difficult
 examples isolate missing business knowledge, mistaken links and the limits of
 severity alone. No threshold was selected from their outcomes.
+
+## Publication performance audit
+
+These repeat measurements used separate non-editable installs on the same
+M2 with Python 3.13.5. For the Phase 4 column install an archive of
+`2be0533` in a fresh environment and run the current harness with
+`python benchmarks/risk.py --correlation-only`. For risk use the reviewed
+package and run `python benchmarks/risk.py`. The controls use the same synthetic
+generators and timed region. All 24 trials preserved the original digests.
+All four risk JSON exports agreed with the timed counts and distributions
+reported above.
+
+| Input | Phase | Trial seconds | Median s | Events/s | Peak MiB |
+| --- | --- | --- | ---: | ---: | ---: |
+| 10k | 4 | 0.423252, 0.443432, 0.433438 | 0.433 | 23,071 | 47.94 |
+| 10k | 5 | 0.448734, 0.438244, 0.442614 | 0.443 | 22,593 | 55.89 |
+| 100k | 4 | 2.894213, 2.777607, 2.721654 | 2.778 | 36,002 | 123.11 |
+| 100k | 5 | 3.311421, 3.335887, 3.322703 | 3.323 | 30,096 | 187.50 |
+| Two files | 4 | 0.509066, 0.532348, 0.518920 | 0.519 | 23,125 | 56.83 |
+| Two files | 5 | 0.633812, 0.598644, 0.737035 | 0.634 | 18,933 | 64.25 |
+| 10k identities | 4 | 0.587585, 0.612718, 0.516443 | 0.588 | 17,019 | 61.34 |
+| 10k identities | 5 | 0.752594, 0.691197, 0.705330 | 0.705 | 14,178 | 83.48 |
+
+At 100k the throughput difference was 16.4% and peak RSS increased by 64.39
+MiB, close to the initial 63.89 MiB difference. A second control using
+`correlate` from the reviewed installation measured 33,976 events/s and
+123.42 MiB. Three trials cannot resolve small differences in runtime.
+
+A separate tracemalloc probe on the original Phase 5 implementation started
+at entry to the private ranker after collection. It observed 69.33 MiB
+retained on return and 72.10 MiB peak traced allocations, including 57.9 MiB
+at Pydantic model validation. Traced Python allocations and whole-process
+RSS have different baselines. The 20,500 assessments contained 70,512
+references to 70,500 unique physical pairs and shared five immutable factor
+breakdowns. Interning references would save at most 12 objects on this input
+and require another index. Keep the bounded factor cache and validated
+references. The sorted queue uses O(A log A) comparisons and linear auxiliary
+space. Lower workload limits on constrained machines.
+
+A separate 100k cross-check consumed all 28,504 original findings by ID,
+reconstructed sampled references and recomputed the four contributions,
+scores, bands and order for all 20,500 assessments. The score histogram
+was 13 × 8,000, 65 × 4,498, 68 × 7,998, 72 × 2 and 75 × 2.

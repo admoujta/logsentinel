@@ -1,5 +1,6 @@
 """Measure the installed risk CLI using Phase 4 workloads on macOS or Linux."""
 
+import argparse
 import json
 import os
 import re
@@ -64,6 +65,18 @@ def report(events: int, trials: list):
     print(f"Seconds {times}, MiB {peaks}", flush=True)
 
 
+def control(paths: list[Path], events: int):
+    """Run with the Phase 4 environment active for a comparison across commits."""
+    originals = [digest(p) for p in paths]
+    trials = []
+    for _ in range(3):
+        seconds, peak, totals = correlate_trial(paths, originals, events)
+        # The Phase 4 helper divides raw wait4 RSS by 1024 on both platforms.
+        trials.append((seconds, peak / 1024 if sys.platform == "darwin" else peak, totals))
+    print("Verified correlate SHA-256", originals)
+    report(events, trials)
+
+
 def benchmark(paths: list[Path], events: int):
     originals = [digest(p) for p in paths]
     args = ["logsentinel", "risk"]
@@ -90,29 +103,28 @@ def benchmark(paths: list[Path], events: int):
     report(events, trials)
     if events == 100000:
         print("Same-host correlate control")
-        # Phase 4 helper returns raw wait4 RSS divided by 1024 on all platforms.
-        control = []
-        for _ in range(3):
-            seconds, peak, totals = correlate_trial(paths, originals, events)
-            control.append((seconds, peak / 1024 if sys.platform == "darwin" else peak, totals))
-        report(events, control)
+        control(paths, events)
 
 
-def run(root: Path):
+def run(root: Path, *, correlation_only: bool = False):
+    measure = control if correlation_only else benchmark
     for count in (10000, 100000):
         path = root / f"{count}.jsonl"
         generate(path, count, 42)
-        benchmark([path], count)
+        measure([path], count)
     a, b, many = (root / f"{name}.jsonl" for name in ("failed", "success", "many"))
     entities(a, 2000, failures=True)
     entities(b, 2000)
-    benchmark([a, b], 12000)
+    measure([a, b], 12000)
     entities(many, 10000)
-    benchmark([many], 10000)
+    measure([many], 10000)
 
 
 if __name__ == "__main__":
     if sys.platform not in ("darwin", "linux"):
         raise SystemExit("RSS conversion requires macOS or Linux")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--correlation-only", action="store_true", help="Run Phase 4 controls.")
+    args = parser.parse_args()
     with tempfile.TemporaryDirectory() as directory:
-        run(Path(directory).resolve())
+        run(Path(directory).resolve(), correlation_only=args.correlation_only)
