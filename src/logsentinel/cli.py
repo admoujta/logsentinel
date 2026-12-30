@@ -19,12 +19,15 @@ from logsentinel.detection.engine import Analysis, analyze
 from logsentinel.detection.windows import IncompleteAnalysis
 from logsentinel.evidence import IngestionError, Limits
 from logsentinel.ingestion import DEFAULT_LIMITS, ingest
+from logsentinel.investigations.cli import case, database
 from logsentinel.parsers import Format
 from logsentinel.risk.config import load_config as load_risk_config
 from logsentinel.risk.engine import RiskResult, assess
 from logsentinel.synthetic import MAX_ROWS, generate
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
+app.add_typer(database, name="db")
+app.add_typer(case, name="case")
 
 
 @app.callback()

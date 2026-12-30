@@ -1,6 +1,6 @@
 # Architecture
 
-Phase 6 keeps one installable package under `src/logsentinel`. Typer handles
+Phase 7 keeps one installable package under `src/logsentinel`. Typer handles
 arguments and exit codes in `cli.py`. The ingestion service works independently
 of the CLI, so future interfaces can share validation and provenance rules.
 
@@ -107,9 +107,23 @@ advance profiles. Calibration and case windows use frozen state. The numerical
 libraries are imported only for optional ML analysis. Evaluation labels live
 outside runtime analysis.
 
+## Implemented investigation storage
+
+[Case services](storage.md) use validated metadata, native SQLite repositories
+and explicit transactions. Imports retain normalized fields and physical
+ordinals. New runs reopen verified copies through the existing engines. Read
+queries and summary exports use committed state alone. The [schema](storage-schema.md)
+scopes evidence to cases and results to runs. New stores use 16 KiB
+pages. The [capacity study](storage-performance.md) explains the layout,
+bounded cache of packaged schema definitions and index-first pagination.
+The [SQLite trust policy](sqlite-security.md) assumes controlled local
+databases. Native backups stage and validate a private snapshot before
+making the requested destination visible. The ordinary standalone commands
+continue without opening a database.
+
 ## Target system
 
-The diagram includes planned case services, persistence, dashboard and reporting.
+The dashboard and PDF paths below are planned.
 
 ```mermaid
 flowchart TD
@@ -122,7 +136,7 @@ flowchart TD
   S --> R[Case repository]
   R --> B[(SQLite)]
   S --> X[Rules and correlation]
-  S --> M[Pandas and scikit-learn]
+  S --> M[Optional NumPy and scikit-learn]
   S --> P[ReportLab PDF export]
 ```
 

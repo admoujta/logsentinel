@@ -35,3 +35,6 @@ addopts = "--strict-config --strict-markers --import-mode=importlib"
 
 [project.scripts]
 logsentinel = "logsentinel.cli:app"
+
+[tool.setuptools.package-data]
+"logsentinel.storage" = ["sql/*.sql"]
