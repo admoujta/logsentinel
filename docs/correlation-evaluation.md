@@ -87,3 +87,51 @@ without compatible bursts. Dense ambiguous candidates have separate budget
 regressions. Against the supplied Phase 3 baseline of about 17,282 events/s
 at 100,000 events, this run was about 7.3% slower by throughput. Hardware,
 load, cache state and event mix affect comparisons across runs.
+
+## Phase 4 publication review
+
+Run `python -m pytest -qs tests/correlation/test_adversarial.py` to repeat the
+[independent recount](../tests/correlation/test_adversarial.py). It reverses
+input order, counts true pairs by summing n(n−1)/2 over intersections of
+predicted and intended groups, and cross-checks the original scorer. Each
+group with members outside any single counterpart counts as a merge or split.
+The original development and holdout scores above were reproduced unchanged.
+
+The separate [adversarial labels](../tests/fixtures/correlation/adversarial.toml)
+cover twelve authored cases with eleven intended groups and seventeen intended
+pairs. Each mode returned ten incidents. No threshold or detector changed.
+
+| Mode | Leads | TP / FP / FN | Precision | Recall | F1 | Merges | Splits | Exact / intended | Uncorrelated |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Controlled | 31 | 11 / 3 / 6 | 78.57% | 64.71% | 70.97% | 3 | 5 | 6 / 11 | 9 |
+| Pipeline | 30 | 9 / 3 / 8 | 75% | 52.94% | 62.07% | 3 | 6 | 5 / 11 | 9 |
+
+Both modes merged unrelated service activity, chose a nearer unrelated burst
+and assigned a burst to an earlier unrelated success. The latter two cases
+also split intended groups. Clock skew, a missing address and overlapping
+exports caused the other controlled splits. Two overlapping exports can have
+distinct digests even when some observations coincide. Byte-identical copies
+were counted once. Planned key rotation grouped correctly as a benign session.
+
+The duplicate-tick and retransmission cases intentionally use identical rows
+with different underlying explanations. Suppressing an exact repeat is correct
+for retransmission. For two genuine attempts it loses LS-001 and two intended
+pairs in the pipeline. The available log fields cannot distinguish these cases.
+These small, deliberately difficult fixtures measure specific behaviors only.
+
+### Benchmark after review fixes
+
+The same Linux CLI harness verified all digests over twelve new trials.
+Counts of findings, incidents, unmatched leads and comparisons matched the
+original table for every workload.
+
+| Workload | Seconds across trials | Median s | Events/s | Peak MiB |
+| --- | --- | ---: | ---: | ---: |
+| 10,000 seed 42 | 0.813892, 0.806045, 0.795442 | 0.806 | 12,406 | 48.18 |
+| 100,000 seed 42 | 6.254426, 6.250959, 6.353882 | 6.254 | 15,989 | 126.31 |
+| 12,000 in two files | 1.179044, 1.169192, 1.166356 | 1.169 | 10,263 | 56.65 |
+| 10,000 distinct identities | 1.169870, 1.165906, 1.171401 | 1.170 | 8,548 | 63.50 |
+
+A separate regression places 2,000 successes against four incompatible SSH
+bursts under one identity. All 2,004 findings remain unmatched at exactly
+8,000 comparisons. A limit of 7,999 aborts the case with empty stdout.
