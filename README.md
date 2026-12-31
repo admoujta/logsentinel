@@ -19,6 +19,8 @@
   <img alt="Python 3.12 to 3.14" src="https://img.shields.io/badge/Python-3.12%E2%80%933.14-3776AB?style=for-the-badge&amp;logo=python&amp;logoColor=white">
   <img alt="Pydantic" src="https://img.shields.io/badge/Pydantic-v2-E92063?style=for-the-badge&amp;logo=pydantic&amp;logoColor=white">
   <img alt="Typer CLI" src="https://img.shields.io/badge/Typer-CLI-334155?style=for-the-badge">
+  <img alt="Streamlit dashboard" src="https://img.shields.io/badge/Streamlit-Optional-0e7490?style=for-the-badge&amp;logo=streamlit&amp;logoColor=white">
+  <img alt="Plotly" src="https://img.shields.io/badge/Plotly-Charts-4338ca?style=for-the-badge&amp;logo=plotly&amp;logoColor=white">
   <img alt="TOML" src="https://img.shields.io/badge/TOML-Policies-9C4121?style=for-the-badge&amp;logo=toml&amp;logoColor=white">
 </p>
 
@@ -33,6 +35,7 @@
   <a href="#overview">Overview</a> ·
   <a href="#architecture">Architecture</a> ·
   <a href="#quick-start">Quick start</a> ·
+  <a href="#investigation-dashboard">Dashboard</a> ·
   <a href="#engineering-results">Results</a> ·
   <a href="#roadmap">Roadmap</a> ·
   <a href="#documentation">Documentation</a>
@@ -51,11 +54,30 @@ Inspired by the workflows of Security Operations Centers (SOCs) and digital fore
 
 ### Project snapshot
 
-| **6** detection rules | **421** tests passed | **30,096** events/sec |
+| **6** detection rules | **567** tests passed | **30,096** events/sec |
 | :---: | :---: | :---: |
-| Configurable, explainable rules | Phase 5 integration baseline | 100k-event risk pipeline, Apple M2 |
+| Configurable, explainable rules | Local dashboard + ML suite | Phase 5 risk pipeline, 100k events, Apple M2 |
 
-The test count refers to the verified Phase 5 baseline. Throughput is the median of three synthetic CLI benchmark runs; it is not a production capacity guarantee. See [engineering results](#engineering-results).
+The full suite preserves 554 existing tests and adds 13 dashboard tests. The historical throughput figure covers analysis alone. The Phase 7.1 import, analysis and SQLite workflow measured **10,403 events/sec** across 100,000 synthetic events. See [engineering results](#engineering-results).
+
+## Investigation dashboard
+
+<p align="center">
+  <a href="docs/dashboard.md"><img alt="Synthetic LogSentinel security overview with activity, severity and risk distributions" src="docs/screenshots/overview.png" width="100%"></a>
+</p>
+
+**One investigation, one selected run.** Trace a priority back to a correlated
+sequence, its findings and their physical evidence references. The optional
+workstation reads committed SQLite results. The image shows real engine
+output from the included synthetic scenario.
+
+<p align="center">
+  <a href="docs/dashboard.md">Operator guide</a> ·
+  <a href="docs/screenshots/risk.png">Risk analytics</a> ·
+  <a href="docs/screenshots/ml.png">Experimental ML</a> ·
+  <a href="docs/screenshots/tablet.png">Tablet view</a> ·
+  <a href="docs/dashboard-review.md">Verification record</a>
+</p>
 
 ## Core capabilities
 
@@ -67,6 +89,9 @@ The test count refers to the verified Phase 5 baseline. Throughput is the median
 | **Risk prioritization** | Explainable 0–100 scores for incidents and unmatched findings, with configurable weights |
 | **Forensic traceability** | Source digest and physical record ordinal, preserved through the analysis pipeline |
 | **Reproducible evaluation** | Seeded synthetic generation, holdout and adversarial scenarios, performance benchmarks |
+| **Local investigations** | Explicit SQLite storage, lifecycle history, indexed review, summary export and verified backup |
+| **Experimental ML** | Opt-in behavioral analysis with independent rule findings and training provenance |
+| **Optional dashboard** | Ten local views with scoped charts, case controls, audit history and verified backups |
 | **Offline CLI** | Local commands with human-readable or supported JSON output, explicit resource budgets and error handling |
 
 ### Supported evidence
@@ -82,7 +107,7 @@ Review the [input format contract](docs/ingestion.md) before importing files. Ge
 
 ## Architecture
 
-The implemented pipeline separates evidence access, validation, analysis, correlation and scoring. The CLI is the interface; domain logic remains reusable in the Python package.
+The implemented pipeline separates evidence access, validation, analysis, correlation and scoring. Typer and the optional dashboard share the same Python case services.
 
 ```mermaid
 flowchart TD
@@ -96,6 +121,9 @@ flowchart TD
     H -->|Yes| I["Human / JSON investigation output"]
     D -->|No| X["Abort · withhold provisional results"]
     H -->|No| X
+    H -->|Case workflow| J["Commit results and audit to SQLite"]
+    J --> K["Search stored results or export summary"]
+    J --> L["Streamlit dashboard on loopback"]
 ```
 
 - Detection windows operate within individual sources; correlation links compatible **findings**, not a combined raw stream.
@@ -142,7 +170,7 @@ The score is an ordinal review-priority aid, **not a probability of compromise**
 
 ### Installation
 
-Use Python 3.12 or later on macOS or Linux with a trusted local POSIX filesystem. The current integrated implementation lives on `develop`.
+Use Python 3.12 or later on macOS or Linux with a trusted local POSIX filesystem. The integrated baseline lives on `develop`. The dashboard requires a checkout containing Phase 8.
 
 ```bash
 git clone --branch develop https://github.com/admoujta/logsentinel.git
@@ -161,6 +189,26 @@ LogSentinel 0.1.0
 ```
 
 Package installation requires package access or a prepared wheelhouse. Runtime analysis and tests do not require network access. Reinstall after changing entry points or package metadata.
+
+### Open a synthetic investigation
+
+From the local Phase 8 checkout with the virtual environment active,
+choose a new demo directory. The generator never overwrites an existing one.
+
+```bash
+python -m pip install -e '.[dev,dashboard]'
+mkdir -p -m 700 data/local
+logsentinel dashboard-demo --directory data/local/training
+logsentinel dashboard --db data/local/training/demo.db --demo \
+  --evidence-root data/local/training
+```
+
+Open the exact numeric loopback URL printed by the CLI. Stop with Ctrl+C.
+Use `.[dev,dashboard,ml]` and add `--with-ml` to the demo generator for
+experimental results. Keep real evidence separate. Loopback provides no
+authentication. Use a trusted private workstation and protect plaintext
+stores and backups. See the [guide](docs/dashboard.md) for evidence scope
+and installation from a wheelhouse.
 
 ### Run the full defensive workflow
 
@@ -193,6 +241,26 @@ For this deterministic eight-event example, the Phase 5 integration check produc
 
 These are demonstration results, not live attack alerts.
 
+### Keep a local investigation
+
+Use the synthetic file above in a checkout with the investigation commands.
+Store cases on a private, trusted volume. SQLite files and backups contain sensitive plaintext.
+
+```bash
+db=data/local/logsentinel.db
+logsentinel db init --db "$db"
+cid=$(logsentinel case create --db "$db" --title "SSH review" --json |
+    python -c 'import json,sys; print(json.load(sys.stdin)["data"]["case_id"])')
+logsentinel case import "$cid" --db "$db" --input data/synthetic/demo.jsonl
+logsentinel case analyze "$cid" --db "$db"
+logsentinel case risk "$cid" --db "$db"
+logsentinel case history "$cid" --db "$db"
+```
+
+Repeated imports of the same verified bytes and format count once per case.
+Each analysis creates a distinct run. Query by `--run-id` to review a single
+run. See [filters, lifecycle and recovery](docs/storage.md).
+
 ### Multi-source investigation
 
 ```bash
@@ -223,6 +291,9 @@ The generator never overwrites an existing file. Choose unused output filenames 
 | `analyze` | Execute configurable detection rules on a verified source |
 | `correlate` | Group compatible leads across verified inputs |
 | `risk` | Rank incidents and unmatched leads |
+| `ml analyze` | Opt into experimental anomaly analysis |
+| `db init / status / backup` | Create, validate or snapshot a private database |
+| `case` | Manage evidence, run analyses, inspect saved results and export a summary |
 
 Validation and ingestion infer the parser from the filename; use `--format` to override it, for example:
 
@@ -255,8 +326,11 @@ logsentinel risk --input data/synthetic/demo.jsonl --config configs/risk.toml --
 | Coverage (optional) | Coverage.py | Local statement and branch coverage measurement |
 | Automation | GitHub Actions | Installation and validation on three Python versions |
 | Packaging | setuptools / `pyproject.toml` | Installable package and CLI entry point |
+| Case storage | Python `sqlite3` | Versioned schema, scoped keys and transactional results |
+| Optional dashboard | Streamlit and Plotly | Local investigation views, scoped charts and AppTest |
+| Optional ML | NumPy and scikit-learn | Experimental offline fitting and scoring |
 
-**Planned / experimental stack — not part of current integrated runtime:** scikit-learn for anomaly detection (the current development extra also reserves pandas); SQLite for local case persistence; Streamlit and Plotly for an investigation dashboard; ReportLab for PDF reports. Existing optional dependency groups reserve later capabilities rather than signal completed features.
+Install `.[ml]` only for experimental ML. Install `.[dashboard]` for the workstation. Phase 9 PDF reporting remains future work.
 
 ## Engineering results
 
@@ -272,6 +346,13 @@ Evaluation is deliberately separated from unit tests and benchmark workloads. Th
 | Investigation ranking | Pairwise accuracy | 68.63% | **65.22%** |
 
 Detection and correlation use different evaluation units; ranking metrics assess ordering, not threat-detection accuracy. The additional adversarial ranking set reached 38.81% pairwise accuracy and 40% precision@5, exposing sensitivity to shared identities, approved maintenance and missing business context. All sets are small, authored, unblinded and synthetic. They cannot establish operational performance.
+
+### Experimental ML
+
+The SVM hybrid achieved **20% Precision@5** on the final synthetic set.
+Under distribution shift it flagged **99.17%** of windows in a separate,
+unlabelled 100k-event workload. Review [the study and limitations](docs/ml-results.md)
+before opting in. Anomaly scores do not represent compromise probabilities.
 
 ### Performance
 
@@ -290,7 +371,23 @@ Timing includes CLI startup, evidence verification and replay, detection, groupi
 python benchmarks/analysis.py
 python benchmarks/correlation.py
 python benchmarks/risk.py
+python benchmarks/storage.py
 ```
+
+The [Phase 7.1 persistence benchmark](docs/storage-performance.md) includes database
+initialization, verified event import, deterministic analysis and the
+committed result graph. At 100,000 events the median was **9.613 s**,
+with **197.97 MiB** peak RSS and **280.02 MiB** on disk. Backup took
+another **2.164 s** at the median. The smaller footprint applies to new
+stores. Existing cases retain their page size. See the [native SQLite review](docs/sqlite-security.md).
+
+### Dashboard verification
+
+At 100,000 events the median server-side overview refresh was **191.839 ms**
+with a **107.25 MiB** maximum process peak and **6,604 bytes** of Plotly
+specifications. These timings exclude browser rendering. Reproduce with
+`python benchmarks/dashboard.py`. All twelve local installation combinations
+passed. [Read the benchmark, coverage and security review](docs/dashboard-review.md).
 
 [Detection evaluation](docs/evaluation.md) · [Correlation evaluation](docs/correlation-evaluation.md) · [Risk evaluation and benchmark methodology](docs/risk-evaluation.md)
 
@@ -322,7 +419,11 @@ logsentinel/
 │   ├── ingestion.py       # Verified local file ingestion
 │   ├── detection/         # Configurable detection engine
 │   ├── correlation/       # Incident grouping
-│   └── risk/              # Investigation priority engine
+│   ├── risk/              # Investigation priority engine
+│   ├── ml/                # Experimental, opt-in scoring
+│   ├── dashboard/         # Optional Streamlit workstation and local assets
+│   ├── investigations/    # Case services and commands
+│   └── storage/           # SQLite migrations, queries and repositories
 ├── tests/                 # Regression tests and synthetic fixtures
 ├── AGENTS.md              # Development and evidence-handling guidelines
 ├── pyproject.toml         # Package and development configuration
@@ -339,7 +440,7 @@ python -m pytest -q
 logsentinel version
 ```
 
-GitHub Actions runs the checks on Python 3.12, 3.13 and 3.14. See the [Phase 5 integration CI run](https://github.com/admoujta/logsentinel/actions/runs/52711452072) and the [current workflow](.github/workflows/ci.yml).
+GitHub Actions runs the checks on Python 3.12, 3.13 and 3.14. See the [Phase 6 integration CI run](https://github.com/admoujta/logsentinel/actions/runs/52782526656) and the [current workflow](.github/workflows/ci.yml).
 
 ## Roadmap
 
@@ -350,13 +451,13 @@ GitHub Actions runs the checks on Python 3.12, 3.13 and 3.14. See the [Phase 5 i
 | 03 | Explainable threat detection | Integrated |
 | 04 | Incident correlation and timelines | Integrated |
 | 05 | Explainable risk scoring | Integrated |
-| 06 | Behavioral anomaly detection (machine learning) | Experimental / not integrated |
-| 07 | Local investigation storage (SQLite) | Planned |
-| 08 | Interactive investigation dashboard | Planned |
-| 09 | Reporting, hardening and security review | Planned |
-| 10 | Stable release and portfolio demonstration | Planned |
+| 06 | Behavioral anomaly detection (machine learning) | Integrated, experimental and opt-in |
+| 07 | Local investigation storage (SQLite) | Integrated |
+| 08 | Interactive investigation dashboard | Implemented locally, pending review |
+| 09 | PDF reporting, hardening and security review | Future work |
+| 10 | Final release and portfolio demonstration | Future work |
 
-The stable project snapshot documented here is Phase 5 on `develop`. Experimental ML work requires further optimization and evaluation before integration.
+The Phase 8 results are local measurements. Publication and integration require separate review.
 
 ## Documentation
 
@@ -367,6 +468,9 @@ The stable project snapshot documented here is Phase 5 on `develop`. Experimenta
 | Threat detection | [Engine](docs/detection-engine.md) · [Rules](docs/detection-rules.md) · [Evaluation](docs/evaluation.md) |
 | Incident correlation | [Engine](docs/correlation-engine.md) · [Strategies](docs/correlation-strategies.md) · [Evaluation](docs/correlation-evaluation.md) |
 | Risk prioritization | [Engine](docs/risk-engine.md) · [Methodology](docs/risk-methodology.md) · [Evaluation](docs/risk-evaluation.md) |
+| Behavioral analysis | [ML engine](docs/ml-engine.md) · [Scientific results](docs/ml-results.md) |
+| Dashboard | [Setup and operator guide](docs/dashboard.md) · [Verification and security](docs/dashboard-review.md) |
+| Investigations | [Workflows](docs/storage.md) · [ER diagram and dictionary](docs/storage-schema.md) · [Storage review](docs/storage-review.md) · [Capacity](docs/storage-performance.md) |
 | Development | [Repository guidelines](AGENTS.md) · [CI workflow](.github/workflows/ci.yml) |
 
 ## Author

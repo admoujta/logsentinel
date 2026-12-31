@@ -1,0 +1,14 @@
+window_minutes = 5
+seed = 42
+trees = 100
+sample_size = 256
+percentile = 95
+# Optional fixed forest cutoff instead of the calibrated percentile.
+# threshold = 0.61
+profile_min_windows = 3
+max_files = 12
+max_bytes = 268435456
+max_events = 200000
+max_windows = 100000
+max_profiles = 50000
+max_anomalies = 50000

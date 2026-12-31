@@ -14,17 +14,24 @@ import typer
 
 from logsentinel.correlation.config import load_config as load_correlation_config
 from logsentinel.correlation.engine import CorrelationResult, correlate
+from logsentinel.dashboard.demo import demo
+from logsentinel.dashboard.launcher import dashboard
 from logsentinel.detection.config import load_config
 from logsentinel.detection.engine import Analysis, analyze
 from logsentinel.detection.windows import IncompleteAnalysis
 from logsentinel.evidence import IngestionError, Limits
 from logsentinel.ingestion import DEFAULT_LIMITS, ingest
+from logsentinel.investigations.cli import case, database
 from logsentinel.parsers import Format
 from logsentinel.risk.config import load_config as load_risk_config
 from logsentinel.risk.engine import RiskResult, assess
 from logsentinel.synthetic import MAX_ROWS, generate
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
+app.command("dashboard")(dashboard)
+app.command("dashboard-demo")(demo)
+app.add_typer(database, name="db")
+app.add_typer(case, name="case")
 
 
 @app.callback()
@@ -363,3 +370,37 @@ def risk_command(
     with _case_errors(start, "risk_output_error"):
         result = assess(paths, config=load_risk_config(config) if config else None)
         _show_risk(result, perf_counter() - start, machine)
+
+
+ml_app = typer.Typer(no_args_is_help=True)
+app.add_typer(ml_app, name="ml", help="Offline behavioral anomaly analysis.")
+
+
+@ml_app.command("analyze")
+def ml_analyze_command(
+    train: Annotated[list[Path], typer.Option("--train-input", help="Earlier baseline file.")],
+    paths: Annotated[list[Path], typer.Option("--input", help="Investigation file.")],
+    calibration: Annotated[
+        list[Path] | None, typer.Option("--calibration-input", help="Later baseline file.")
+    ] = None,
+    config: Annotated[Path | None, typer.Option("--config", help="ML TOML settings.")] = None,
+    machine: Annotated[
+        bool, typer.Option("--json", help="Emit all windows and sensitive finding details.")
+    ] = False,
+) -> None:
+    """Fit on history, calibrate on later history and review separate evidence."""
+    from logsentinel.ml import config as settings
+    from logsentinel.ml import hybrid, output
+
+    start = perf_counter()
+    with _case_errors(start, "ml_analysis_error"):
+        try:
+            result = hybrid.analyze(
+                train,
+                paths,
+                calibration=calibration or (),
+                config=settings.load_config(config) if config else None,
+            )
+            output.show(result, perf_counter() - start, machine)
+        except (RuntimeError, ArithmeticError) as exc:
+            raise IngestionError("ml_analysis_error") from exc

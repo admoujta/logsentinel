@@ -1,8 +1,8 @@
 # Architecture
 
-Phase 5 keeps one installable package under `src/logsentinel`. Typer handles
+Phase 8 keeps one installable package under `src/logsentinel`. Typer handles
 arguments and exit codes in `cli.py`. The ingestion service works independently
-of the CLI, so future interfaces can share validation and provenance rules.
+of the CLI, so both interfaces share validation and provenance rules.
 
 ## Implemented ingestion pipeline
 
@@ -83,9 +83,48 @@ successful verification releases either result. The CLI streams a completed
 case one subject at a time and writes the completion marker last. The
 [risk service](risk-engine.md) requires no additional library or persistent state.
 
+## Implemented optional anomaly analysis
+
+```mermaid
+flowchart TD
+  A[Open all historical and case files] --> B[Verify and partition complete UTC buckets]
+  B --> T[Fit historical profiles, scaling and Isolation Forest]
+  T --> C[Calibrate on later baseline samples]
+  C --> I[Score separate investigation windows]
+  B --> R[Run existing case rules, correlation and risk]
+  R --> J[Match physical trigger records]
+  I --> J
+  J --> V{All original files still verified?}
+  V -->|Yes| O[Return independent signals and unchanged priority]
+  V -->|No| X[Discard report]
+```
+
+The [ML service](ml-engine.md) holds a descriptor for every role through
+inference. The separate rule pass costs an additional read of case evidence
+and keeps the existing publication path intact. The feature pass buffers
+normalized rows under a case-wide budget. Only historical fitting buckets
+advance profiles. Calibration and case windows use frozen state. The numerical
+libraries are imported only for optional ML analysis. Evaluation labels live
+outside runtime analysis.
+
+## Implemented investigation storage
+
+[Case services](storage.md) use validated metadata, native SQLite repositories
+and explicit transactions. Imports retain normalized fields and physical
+ordinals. New runs reopen verified copies through the existing engines. Read
+queries and summary exports use committed state alone. The [schema](storage-schema.md)
+scopes evidence to cases and results to runs. New stores use 16 KiB
+pages. The [capacity study](storage-performance.md) explains the layout,
+bounded cache of packaged schema definitions and index-first pagination.
+The [SQLite trust policy](sqlite-security.md) assumes controlled local
+databases. Native backups stage and validate a private snapshot before
+making the requested destination visible. The ordinary standalone commands
+continue without opening a database.
+
 ## Target system
 
-The diagram includes planned case services, persistence, dashboard and reporting.
+The [optional dashboard](dashboard.md) shares case services with the CLI.
+PDF reporting remains future work.
 
 ```mermaid
 flowchart TD
@@ -98,8 +137,8 @@ flowchart TD
   S --> R[Case repository]
   R --> B[(SQLite)]
   S --> X[Rules and correlation]
-  S --> M[Pandas and scikit-learn]
-  S --> P[ReportLab PDF export]
+  S --> M[Optional NumPy and scikit-learn]
+  S -.-> P[Future PDF export]
 ```
 
 Keep decisions in case services so both interfaces produce the same results.
@@ -132,6 +171,6 @@ counts in a case manifest. Mark interrupted imports incomplete and surface gaps
 during review. Within each input, order equal timestamps by physical ordinal.
 
 Keep case data on the analyst's machine. Disable telemetry, use bundled assets,
-bind the future UI to loopback and escape displayed fields. Restrict exports to
+bind the UI to loopback and escape displayed fields. Restrict exports to
 analyst-selected local destinations. The application assumes a trusted workstation
 and cannot establish the authenticity of a source before acquisition.

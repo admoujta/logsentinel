@@ -1,0 +1,16 @@
+CREATE INDEX case_state ON cases(status,created,case_id);
+CREATE INDEX case_date ON cases(created,case_id);
+CREATE INDEX case_audit ON audit(case_id,at,entry);
+CREATE INDEX case_runs ON runs(case_id,finished,run_id);
+CREATE INDEX event_time ON events(case_id,occurred,digest,ordinal);
+CREATE INDEX run_digest ON run_sources(case_id,digest,run_id);
+CREATE INDEX finding_time ON findings(case_id,observed,run_id,finding_id);
+CREATE INDEX finding_rule ON findings(case_id,rule_id,observed,run_id,finding_id);
+CREATE INDEX finding_level ON findings(case_id,severity,observed,run_id,finding_id);
+CREATE INDEX finding_source ON findings(case_id,digest,observed,run_id,finding_id);
+CREATE INDEX incident_time ON incidents(case_id,observed,run_id,incident_id);
+CREATE INDEX incident_identity ON incidents(case_id,incident_id,run_id);
+CREATE INDEX risk_rank ON assessments(case_id,score DESC,run_id,assessment_id);
+CREATE INDEX risk_band ON assessments(case_id,level,score DESC,run_id,assessment_id);
+CREATE INDEX risk_source ON assessment_refs(case_id,digest,run_id,assessment_id);
+CREATE INDEX anomaly_time ON anomalies(case_id,observed,run_id,anomaly_id);

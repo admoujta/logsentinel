@@ -1,0 +1,3 @@
+# Experimental five-feature model. Use only with representative earlier history.
+algorithm = "behavior_svm"
+percentile = 99

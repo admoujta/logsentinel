@@ -1,0 +1,47 @@
+{
+  "training": {
+    "date": "2026-01-05",
+    "seed": 6101,
+    "scenarios": 800,
+    "history": 1188,
+    "events": 2445,
+    "sha256": "c264648fce4c9dd7380541c9949f3b8ff69f0afb19a3d39ba9f83c067f125104",
+    "labels_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+  },
+  "calibration": {
+    "date": "2026-02-02",
+    "seed": 6211,
+    "scenarios": 400,
+    "history": 636,
+    "events": 1275,
+    "sha256": "abfd3c31559e5e05cea5fd9d976df27855732267215615b8dd5247a08c75e497",
+    "labels_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+  },
+  "development": {
+    "date": "2026-03-02",
+    "seed": 6323,
+    "scenarios": 360,
+    "history": 540,
+    "events": 1292,
+    "sha256": "f01412c1a7d452266ab484dd7f10c784996e50519e85a18f10ab60aa6d6ab01f",
+    "labels_sha256": "127a1873dc9000b1a78111542b5131a59028a8f98abbb2e935fe0e48837a816d"
+  },
+  "final": {
+    "date": "2026-04-06",
+    "seed": 6427,
+    "scenarios": 600,
+    "history": 915,
+    "events": 2172,
+    "sha256": "ec1fb2d49766cc72e304a1dd789d7ccd06cce3505f9701e4b30812a7ab201b94",
+    "labels_sha256": "f124bc49261bc3f27b367c4fba51a7bb24e5fba54aaf4d15091b37114c268e86"
+  },
+  "adversarial": {
+    "date": "2026-05-04",
+    "seed": 6551,
+    "scenarios": 360,
+    "history": 528,
+    "events": 2149,
+    "sha256": "20a0c5ab522f02ee4dd5e47a9795b6923e8c03c48f98c2c8c29f78b2c31aa449",
+    "labels_sha256": "bc32e1db220d86dbef6475802a1dcc3cb284d73c606916886367d86aa9711954"
+  }
+}

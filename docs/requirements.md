@@ -19,8 +19,11 @@ copies of security logs. Development, demos and CI use synthetic inputs exclusiv
 | F4f | Prioritize review | Rank each incident and unmatched finding once, with bounded factors, traceable references, unknown context and review steps | Phase 5 |
 | F4g | Publish safely | Fail closed on incomplete evidence or resource exhaustion and retain every subject in complete JSON | Phase 5 |
 | F4h | Evaluate ranking | Measure ranking errors on separate synthetic sets and verify source bytes across three trials per workload | Phase 5 |
-| F5 | Identify behavioral anomalies | Display the score, baseline scope, model version and contributing observations | Planned |
-| F6 | Explore a case | CLI and local dashboard agree on event counts for the same source and time interval | Planned |
+| F5 | Identify behavioral anomalies | Fit only on supplied history and publish scores, thresholds, versioned numeric features and references after all checks | Phase 6 |
+| F5a | Preserve independent review | Retain every rule trigger and unchanged Phase 5 priority alongside statistical deviations and forest alerts | Phase 6 |
+| F5b | Evaluate anomaly detection | Compare four methods on separate labeled queues and verify core-only and ML installations | Phase 6 |
+| F5c | Preserve a local case | Verify migrations, scoped provenance, atomic runs, pagination, audit history and recovery | Phase 7 |
+| F6 | Explore a case | CLI and local dashboard agree on event counts for the same source and time interval | [Phase 8](dashboard-review.md) |
 | F7 | Export incident reports | A local PDF includes scope, evidence references, uncertainty and analyst review notes | Planned |
 
 ## Non-functional requirements
@@ -41,4 +44,6 @@ The offline design assumes local storage. Enforcement of network isolation belon
 to the operating environment. Phase 3 adds [detection tests and synthetic evaluation](evaluation.md).
 A lead references the evidence digest and original physical positions. Phase 4 adds
 [correlation checks and benchmark workloads](correlation-evaluation.md).
-Phase 5 adds [explainable investigation priority](risk-methodology.md). Case persistence remains open.
+Phase 5 adds [explainable investigation priority](risk-methodology.md). Phase 6 adds
+[behavioral evaluation](ml-evaluation.md) and [model safeguards](ml-security.md).
+Phase 7 adds [local investigations](storage.md) and [persistence checks](storage-review.md).

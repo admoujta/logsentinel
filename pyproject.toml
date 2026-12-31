@@ -13,8 +13,9 @@ dependencies = ["pydantic>=2.12,<3", "typer>=0.16,<1"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8,<10", "ruff>=0.11,<1"]
+ml = ["numpy>=2.1,<3", "scikit-learn>=1.6,<2"]
 analysis = ["pandas>=2.2,<4", "scikit-learn>=1.6,<2"]
-dashboard = ["streamlit>=1.45,<2", "plotly>=6,<7"]
+dashboard = ["streamlit>=1.69,<2", "plotly>=6,<7"]
 reports = ["reportlab>=4,<5"]
 
 [tool.setuptools.packages.find]
@@ -34,3 +35,7 @@ addopts = "--strict-config --strict-markers --import-mode=importlib"
 
 [project.scripts]
 logsentinel = "logsentinel.cli:app"
+
+[tool.setuptools.package-data]
+"logsentinel.storage" = ["sql/*.sql"]
+"logsentinel.dashboard" = ["assets/*.toml", "assets/*.css", "assets/*.svg"]
