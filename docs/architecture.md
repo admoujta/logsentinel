@@ -1,8 +1,41 @@
 # Architecture
 
-Phase 9 keeps one installable package under `src/logsentinel`. Typer handles
+LogSentinel ships one installable package under `src/logsentinel`. Typer handles
 arguments and exit codes in `cli.py`. The ingestion service works independently
 of the CLI, so both interfaces share validation and provenance rules.
+
+## System and trust boundaries
+
+```mermaid
+flowchart TD
+  A[Analyst] --> C[Typer CLI]
+  A --> D[Optional local dashboard]
+  C --> E[Standalone engines]
+  C --> S[Investigation services]
+  D --> S
+  S --> E
+  F[Untrusted read-only evidence] --> V[Verified ingestion]
+  V --> E
+  E --> R[Rules, correlation and risk]
+  E -. explicit history .-> M[Optional ML]
+  S --> Q[Scoped repositories]
+  Q --> B[(Private SQLite)]
+  C --> P[Optional PDF generation]
+  D --> P
+  P --> B
+  C --> H[Core detached verifier]
+```
+
+The core uses Pydantic, Typer and the standard library. No database is
+required for standalone analysis. The `dashboard`, `ml` and `reporting`
+extras are independent. Imports of their libraries are deferred. Findings
+do not depend on a chart, a model or a PDF. No network collector or remote
+inference service participates. Package installation is a separate trust decision.
+
+Treat file contents, policy input and browser values as untrusted. The
+workstation, filesystem, SQLite files, installed software and operator
+are trusted. Keep evidence copies stable and protect plaintext outputs.
+A digest binds bytes to a reference. Acquisition and custody remain external.
 
 ## Implemented ingestion pipeline
 
@@ -83,12 +116,30 @@ successful verification releases either result. The CLI streams a completed
 case one subject at a time and writes the completion marker last. The
 [risk service](risk-engine.md) requires no additional library or persistent state.
 
+```mermaid
+flowchart LR
+  A[Findings and groups] --> B{Valid partition?}
+  B -->|No| X[Withhold result]
+  B -->|Yes| C[One assessment per incident or unmatched finding]
+  C --> D[Severity, relationship, sampled frequency and context]
+  D --> E[Sum points and classify]
+  E --> F[Stable priority order]
+  F --> G{All sources verified?}
+  G -->|No| X
+  G -->|Yes| H[Return queue]
+```
+
+Frequency takes the largest per-source sample to limit overlap. This can
+undercount independent observations. Unknown context earns no extra points
+and supplies no assurance. Scores order the queue and cannot be added
+across subjects. See the [factor definitions](risk-methodology.md).
+
 ## Implemented optional anomaly analysis
 
 ```mermaid
 flowchart TD
   A[Open all historical and case files] --> B[Verify and partition complete UTC buckets]
-  B --> T[Fit historical profiles, scaling and Isolation Forest]
+  B --> T[Fit profiles, scaling and forest or bounded SVM]
   T --> C[Calibrate on later baseline samples]
   C --> I[Score separate investigation windows]
   B --> R[Run existing case rules, correlation and risk]
@@ -121,57 +172,61 @@ databases. Native backups stage and validate a private snapshot before
 making the requested destination visible. The ordinary standalone commands
 continue without opening a database.
 
-## Target system
-
-The [optional dashboard](dashboard.md) shares case services with the CLI.
-The [reporting subsystem](reporting-architecture.md) reads completed runs and
-records scoped audit events. Both interfaces use the same service.
-
 ```mermaid
 flowchart TD
-  A[Analyst] --> C[Typer CLI]
-  A --> D[Streamlit and Plotly on loopback]
-  C --> S[Case services]
-  D --> S
-  S --> I[Local import adapters]
-  I --> E[SecurityEvent]
-  S --> R[Case repository]
-  R --> B[(SQLite)]
-  S --> X[Rules and correlation]
-  S --> M[Optional NumPy and scikit-learn]
-  S --> P[Confidential PDF and detached manifest]
+  A[Active case] --> B[Verified import by digest and ordinal]
+  B --> C[(Committed evidence inventory)]
+  C --> D[Reopen registered copies for a new run]
+  D --> E[Compute and stage run-scoped results]
+  E --> F{Counts, paths and bytes still agree?}
+  F -->|Yes| G[Commit run and audit together]
+  F -->|No| H[Roll back and attempt failure audit]
+  G --> I[Indexed case and run queries]
 ```
 
-Keep decisions in case services so both interfaces produce the same results.
-Use Python's sqlite3 for local transactions and indexed timeline queries without
-a database server. Isolate SQL in the repository and bind query parameters.
-Keep analysis dependencies out of the event model. Use bounded tabular batches
-for analysis and retain source references through every transformation.
+The last file check and SQL commit cannot form a single atomic operation.
+A new import changes the inventory without rewriting earlier runs.
 
-## Planned processing pipeline
+## Dashboard and reporting
 
 ```mermaid
 flowchart LR
-  F[Read-only local copy] --> H[Register source and digest]
-  H --> P[Bound and parse records]
-  P --> V{Valid event?}
-  V -->|No| Q[Record location and safe error code]
-  V -->|Yes| T[Store UTC timeline]
-  T --> R[Rule matches]
-  T --> B[Behavioral anomalies]
-  R --> C[Correlate by entity and time]
-  B --> C
-  C --> L[Explain leads with evidence references]
-  L --> A[Analyst review]
-  A --> O[Local report]
+  A[Browser on numeric loopback] --> B[Streamlit session]
+  B --> C[Validate case and run]
+  C --> D[Bounded stored projections]
+  D --> E[Escaped tables and Plotly charts]
+  C --> F[Confirmed case operations]
+  C --> G[Reports and Exports]
+  G --> H[Shared report service]
+  I[Typer report generate] --> H
 ```
 
-Treat files and field contents as untrusted. Reject unsupported formats and
-ambiguous times explicitly. Record parser version, time assumptions and import
-counts in a case manifest. Mark interrupted imports incomplete and surface gaps
-during review. Within each input, order equal timestamps by physical ordinal.
+The [workstation](dashboard.md) limits evidence operations to an operator
+root. A change of scope invalidates stale selections. Loopback supplies
+no identity check. Only the CLI offers fresh evidence verification during
+reporting. Report generation reads a stored completed run, even when that
+optional check records changed or unavailable files.
 
-Keep case data on the analyst's machine. Disable telemetry, use bundled assets,
-bind the UI to loopback and escape displayed fields. Restrict exports to
-analyst-selected local destinations. The application assumes a trusted workstation
-and cannot establish the authenticity of a source before acquisition.
+## Report publication and independent verification
+
+```mermaid
+flowchart TD
+  A[Validate scope and disclosure consent] --> B[Record request]
+  B --> C[Bounded read snapshot and evidence statuses]
+  C --> D[Project permitted fields and render with ReportLab]
+  D --> E[Create detached manifest and check pair]
+  E --> F[Private CLI files or session bytes]
+  F --> G[Commit verification and completion audit]
+  G --> H[Return pair to analyst]
+  H --> I[Keep trusted reference separately]
+  I --> J[Core verifier checks manifest, size and SHA-256]
+  J --> K{Matches reference?}
+  K -->|No| L[Reject pair]
+  K -->|Yes| M[Report byte agreement]
+```
+
+Generation stops on failed authorization, layout, pair or audit checks.
+The CLI links the manifest last. After interruption reconcile the directory
+and audit history before use. Verification alone neither parses document
+semantics nor authenticates its author. See [publication limits](reporting-architecture.md)
+and [recovery](reporting-integrity.md).
