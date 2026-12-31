@@ -24,7 +24,7 @@ copies of security logs. Development, demos and CI use synthetic inputs exclusiv
 | F5b | Evaluate anomaly detection | Compare four methods on separate labeled queues and verify core-only and ML installations | Phase 6 |
 | F5c | Preserve a local case | Verify migrations, scoped provenance, atomic runs, pagination, audit history and recovery | Phase 7 |
 | F6 | Explore a case | CLI and local dashboard agree on event counts for the same source and time interval | [Phase 8](dashboard-review.md) |
-| F7 | Export incident reports | A local PDF includes scope, evidence references, uncertainty and analyst review notes | Planned |
+| F7 | Export investigation reports | Generate bounded, scoped PDFs with disclosure controls and verify against a detached reference | [Phase 9](reporting.md) |
 
 ## Non-functional requirements
 
@@ -38,7 +38,7 @@ copies of security logs. Development, demos and CI use synthetic inputs exclusiv
 | N6 | Maintainability | Run Ruff, formatting and Pytest against the installed package on Python 3.12 through 3.14 |
 | N7 | Analyst control | Verify findings explicitly state uncertainty. Never initiate blocking, exploitation or other automated response |
 
-Pipeline verification applies as components ship. Phase 2 tests exercise source
+Phase 2 tests exercise source
 verification, bounded parsing, synthetic generation, normalization and CLI errors.
 The offline design assumes local storage. Enforcement of network isolation belongs
 to the operating environment. Phase 3 adds [detection tests and synthetic evaluation](evaluation.md).
@@ -47,3 +47,5 @@ A lead references the evidence digest and original physical positions. Phase 4 a
 Phase 5 adds [explainable investigation priority](risk-methodology.md). Phase 6 adds
 [behavioral evaluation](ml-evaluation.md) and [model safeguards](ml-security.md).
 Phase 7 adds [local investigations](storage.md) and [persistence checks](storage-review.md).
+Phase 8 adds [workstation checks](dashboard-review.md). Phase 9 covers
+[report integrity](reporting-integrity.md) and [security review](security-audit.md).
