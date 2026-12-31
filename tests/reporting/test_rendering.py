@@ -118,3 +118,16 @@ def test_real_ml_history(tmp_path):
     assert pair.info.ml_history["training"][0] in "".join(text.split())
     assert "20%" in text and "99.17%" in text and "19 flagged" in text
     assert "demo-ops" not in text
+
+
+def test_forensic_pagination(sample):
+    from logsentinel.reporting.service import generate as publish
+
+    path, req, _ = sample
+    for _ in range(3):
+        publish(path, req)
+    s = snapshot(path, req.model_copy(update={"type": "forensic", "summary": True}))
+    reader, _, _ = read(s)
+    pages = [p.extract_text() for p in reader.pages]
+    assert any("No legal admissibility" in p and "Case audit history" in p for p in pages)
+    assert any("Correlated incident timelines" in p and "Incident ID" in p for p in pages)

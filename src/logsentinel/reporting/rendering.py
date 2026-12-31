@@ -102,6 +102,7 @@ def _executive(d, data):
 
 def _inventory(d):
     r = d.s.run
+    d.space(235)
     d.heading("Analysis and evidence inventory")
     d.note(
         f"LogSentinel {r['engine']}   /   {_time(r['started'])} to {_time(r['finished'])} UTC"
@@ -156,6 +157,7 @@ def _findings(d, items, keys):
 
 
 def _incidents(d, items):
+    d.space(320)
     d.heading("Correlated incident timelines")
     d.note(
         "Times mark rule triggers in UTC. Each sequence is an investigative hypothesis. "
@@ -253,10 +255,15 @@ def _history(d):
             for r in d.s.details["history"]
         ],
     )
+    d.space(240)
     d.heading("Case audit history")
     d.note(
         "Newest first, through the reporting snapshot. Audit entries are editable by a "
         "database owner. Actor labels are application metadata. They cannot verify identity."
+    )
+    d.note(
+        "No legal admissibility or forensic certification is implied. Preserve original "
+        "copies and document custody separately."
     )
     rows = []
     for r in d.s.details["audit"]:
@@ -269,11 +276,7 @@ def _history(d):
                 r["run_id"] or r["digest"] or "-",
             )
         )
-    d.table(["UTC", "Action", "Actor / result", "Run or source digest"], [23, 31, 17, 29], rows)
-    d.note(
-        "No legal admissibility or forensic certification is implied. Preserve original "
-        "copies and document custody separately."
-    )
+    d.table(["UTC", "Action", "Actor / result", "Run or source digest"], [22, 38, 17, 23], rows)
 
 
 def render(s: Snapshot, uid: str, stamp: str) -> tuple[bytes, int]:
