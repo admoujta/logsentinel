@@ -36,6 +36,7 @@
   <a href="#architecture">Architecture</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#investigation-dashboard">Dashboard</a> ·
+  <a href="#confidential-pdf-reports">Reports</a> ·
   <a href="#engineering-results">Results</a> ·
   <a href="#roadmap">Roadmap</a> ·
   <a href="#documentation">Documentation</a>
@@ -54,11 +55,11 @@ Inspired by the workflows of Security Operations Centers (SOCs) and digital fore
 
 ### Project snapshot
 
-| **6** detection rules | **567** tests passed | **30,096** events/sec |
+| **6** detection rules | **601** tests passed | **30,096** events/sec |
 | :---: | :---: | :---: |
-| Configurable, explainable rules | Local dashboard + ML suite | Phase 5 risk pipeline, 100k events, Apple M2 |
+| Configurable, explainable rules | Full local installation | Phase 5 risk pipeline, 100k events, Apple M2 |
 
-The full suite preserves 554 existing tests and adds 13 dashboard tests. The historical throughput figure covers analysis alone. The Phase 7.1 import, analysis and SQLite workflow measured **10,403 events/sec** across 100,000 synthetic events. See [engineering results](#engineering-results).
+The full suite preserves 572 existing tests and adds 29 reporting and dashboard tests. The historical throughput figure covers analysis alone. The Phase 7.1 import, analysis and SQLite workflow measured **10,403 events/sec** across 100,000 synthetic events. See [engineering results](#engineering-results).
 
 ## Investigation dashboard
 
@@ -79,6 +80,25 @@ output from the included synthetic scenario.
   <a href="docs/dashboard-review.md">Verification record</a>
 </p>
 
+## Confidential PDF reports
+
+<p align="center">
+  <a href="docs/reporting.md"><img alt="Local reporting workspace with synthetic data and verified PDF and manifest downloads" src="docs/screenshots/reporting-synthetic.png" width="100%"></a>
+</p>
+
+Generate a management brief, SOC investigation or forensic record from a
+completed run. Reports default to redacted disclosure. Each includes a
+separate SHA-256 reference, explicit scope and omissions. Protect both
+files. Verification requires a trusted reference and cannot prove authorship.
+
+<p align="center">
+  <a href="docs/reporting.md">Operator guide</a> ·
+  <a href="docs/screenshots/executive-synthetic.png">Executive</a> ·
+  <a href="docs/screenshots/technical-synthetic.png">Technical</a> ·
+  <a href="docs/screenshots/forensic-synthetic.png">Forensic</a> ·
+  <a href="docs/reporting-integrity.md">Verify a pair</a>
+</p>
+
 ## Core capabilities
 
 | Capability | What LogSentinel delivers |
@@ -91,7 +111,8 @@ output from the included synthetic scenario.
 | **Reproducible evaluation** | Seeded synthetic generation, holdout and adversarial scenarios, performance benchmarks |
 | **Local investigations** | Explicit SQLite storage, lifecycle history, indexed review, summary export and verified backup |
 | **Experimental ML** | Opt-in behavioral analysis with independent rule findings and training provenance |
-| **Optional dashboard** | Ten local views with scoped charts, case controls, audit history and verified backups |
+| **Optional dashboard** | Ten investigation views plus a scoped Reports & Exports workspace |
+| **PDF reporting** | Offline A4 reports, evidence references, optional fresh checks and detached manifests |
 | **Offline CLI** | Local commands with human-readable or supported JSON output, explicit resource budgets and error handling |
 
 ### Supported evidence
@@ -124,6 +145,9 @@ flowchart TD
     H -->|Case workflow| J["Commit results and audit to SQLite"]
     J --> K["Search stored results or export summary"]
     J --> L["Streamlit dashboard on loopback"]
+    J --> M["Completed case and run snapshot"]
+    M --> N["Disclosure controls and local PDF rendering"]
+    N --> O["Verified PDF, manifest and audit entries"]
 ```
 
 - Detection windows operate within individual sources; correlation links compatible **findings**, not a combined raw stream.
@@ -170,7 +194,7 @@ The score is an ordinal review-priority aid, **not a probability of compromise**
 
 ### Installation
 
-Use Python 3.12 or later on macOS or Linux with a trusted local POSIX filesystem. The integrated baseline lives on `develop`. The dashboard requires a checkout containing Phase 8.
+Use Python 3.12 or later on macOS or Linux with a trusted local POSIX filesystem. The integrated baseline lives on `develop`. Reporting requires a checkout containing Phase 9.
 
 ```bash
 git clone --branch develop https://github.com/admoujta/logsentinel.git
@@ -192,7 +216,7 @@ Package installation requires package access or a prepared wheelhouse. Runtime a
 
 ### Open a synthetic investigation
 
-From the local Phase 8 checkout with the virtual environment active,
+From the local checkout with the virtual environment active,
 choose a new demo directory. The generator never overwrites an existing one.
 
 ```bash
@@ -209,6 +233,17 @@ experimental results. Keep real evidence separate. Loopback provides no
 authentication. Use a trusted private workstation and protect plaintext
 stores and backups. See the [guide](docs/dashboard.md) for evidence scope
 and installation from a wheelhouse.
+
+### Generate synthetic report examples
+
+From the Phase 9 checkout, choose a new output directory. This demo enables
+experimental ML and detailed disclosure for its own synthetic cases.
+
+```sh
+python -m pip install -e '.[dev,dashboard,reporting,pdf-test,ml]'
+mkdir -p -m 700 reports/local
+python benchmarks/reporting_demo.py reports/local/synthetic
+```
 
 ### Run the full defensive workflow
 
@@ -293,6 +328,7 @@ The generator never overwrites an existing file. Choose unused output filenames 
 | `risk` | Rank incidents and unmatched leads |
 | `ml analyze` | Opt into experimental anomaly analysis |
 | `db init / status / backup` | Create, validate or snapshot a private database |
+| `report generate / verify` | Create a confidential PDF pair or check it against a trusted reference |
 | `case` | Manage evidence, run analyses, inspect saved results and export a summary |
 
 Validation and ingestion infer the parser from the filename; use `--format` to override it, for example:
@@ -328,9 +364,11 @@ logsentinel risk --input data/synthetic/demo.jsonl --config configs/risk.toml --
 | Packaging | setuptools / `pyproject.toml` | Installable package and CLI entry point |
 | Case storage | Python `sqlite3` | Versioned schema, scoped keys and transactional results |
 | Optional dashboard | Streamlit and Plotly | Local investigation views, scoped charts and AppTest |
+| Optional reporting | ReportLab | Local vector graphics and embedded fonts |
+| Audit and PDF tests | Bandit, pip-audit and pypdf | Development checks only |
 | Optional ML | NumPy and scikit-learn | Experimental offline fitting and scoring |
 
-Install `.[ml]` only for experimental ML. Install `.[dashboard]` for the workstation. Phase 9 PDF reporting remains future work.
+Install `.[ml]` only for experimental ML. Install `.[dashboard]` for the workstation. Install `.[reporting]` for PDF generation. Verification works in core.
 
 ## Engineering results
 
@@ -389,6 +427,16 @@ specifications. These timings exclude browser rendering. Reproduce with
 `python benchmarks/dashboard.py`. All twelve local installation combinations
 passed. [Read the benchmark, coverage and security review](docs/dashboard-review.md).
 
+### Reporting verification
+
+The full installation passed **601 tests**, with 100% statement and 99.91%
+branch coverage. All 24 local Python and dependency combinations passed.
+Across three fresh processes per mode, median reporting time on the stored
+100,000-event workload was 60 ms for executive, 286 ms for standard technical
+and 287 ms for standard forensic summaries. These figures cover bounded
+output. See [measurements](docs/reporting-performance.md) and the
+[security review including Pillow and SQLite limitations](docs/security-audit.md).
+
 [Detection evaluation](docs/evaluation.md) · [Correlation evaluation](docs/correlation-evaluation.md) · [Risk evaluation and benchmark methodology](docs/risk-evaluation.md)
 
 ## Security and evidence integrity
@@ -421,6 +469,7 @@ logsentinel/
 │   ├── correlation/       # Incident grouping
 │   ├── risk/              # Investigation priority engine
 │   ├── ml/                # Experimental, opt-in scoring
+│   ├── reporting/         # Scoped PDF reports and detached verification
 │   ├── dashboard/         # Optional Streamlit workstation and local assets
 │   ├── investigations/    # Case services and commands
 │   └── storage/           # SQLite migrations, queries and repositories
@@ -453,11 +502,11 @@ GitHub Actions runs the checks on Python 3.12, 3.13 and 3.14. See the [Phase 6 i
 | 05 | Explainable risk scoring | Integrated |
 | 06 | Behavioral anomaly detection (machine learning) | Integrated, experimental and opt-in |
 | 07 | Local investigation storage (SQLite) | Integrated |
-| 08 | Interactive investigation dashboard | Implemented locally, pending review |
-| 09 | PDF reporting, hardening and security review | Future work |
-| 10 | Final release and portfolio demonstration | Future work |
+| 08 | Interactive investigation dashboard | Integrated |
+| 09 | PDF reporting, hardening and security review | Implemented locally, pending review |
+| 10 | Final release and portfolio demonstration | Planned |
 
-The Phase 8 results are local measurements. Publication and integration require separate review.
+The Phase 9 results are local measurements. Publication and integration require separate review.
 
 ## Documentation
 
@@ -471,6 +520,7 @@ The Phase 8 results are local measurements. Publication and integration require 
 | Behavioral analysis | [ML engine](docs/ml-engine.md) · [Scientific results](docs/ml-results.md) |
 | Dashboard | [Setup and operator guide](docs/dashboard.md) · [Verification and security](docs/dashboard-review.md) |
 | Investigations | [Workflows](docs/storage.md) · [ER diagram and dictionary](docs/storage-schema.md) · [Storage review](docs/storage-review.md) · [Capacity](docs/storage-performance.md) |
+| Reporting | [Operator guide](docs/reporting.md) · [Architecture](docs/reporting-architecture.md) · [Integrity](docs/reporting-integrity.md) · [Disclosure](docs/reporting-security.md) · [Performance](docs/reporting-performance.md) · [Project audit](docs/security-audit.md) |
 | Development | [Repository guidelines](AGENTS.md) · [CI workflow](.github/workflows/ci.yml) |
 
 ## Author

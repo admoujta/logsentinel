@@ -78,6 +78,13 @@ its newest attempt. Normal startup makes no selection.
 
 ![Synthetic security overview in Chrome](screenshots/overview.png)
 
+## Reports and exports
+
+The [reporting workspace](reporting.md) adds an eleventh view. Install
+`.[dashboard,reporting]` to enable generation. Select a completed run,
+review disclosure and scope and save the PDF and manifest together.
+Use the [integrity guide](reporting-integrity.md) to verify the downloads.
+
 ## Investigation workflow
 
 1. **Investigation Center** lists the latest cases in the sidebar. Search the
@@ -163,7 +170,7 @@ its newest attempt. Normal startup makes no selection.
     only for an absent database. Confirm backup to create a verified exclusive
     file under `backups/` beside the database. A snapshot does not contain
     the original source files. See [storage recovery](storage.md) before
-    restoring separately. No SQL console, destructive reset or report export
+    restoring separately. No SQL console or destructive reset
     is available in the browser.
 
 ## Operation and troubleshooting
@@ -172,7 +179,7 @@ its newest attempt. Normal startup makes no selection.
   cases or attempts, with older selections available from the directory or
   history. If a selected case or run disappears, the sidebar warns you and
   clears that selection. Choose another entry to resume review.
-  Each page has at most 15 rows plus a lookahead. Source inventory is
+  Each paginated browser table has at most 15 rows plus a lookahead. Source inventory is
   capped at the 32-source case limit. Run history exposes full IDs. Clear filters
   after changing scope if a view is empty.
 - Use Tab and Shift+Tab to move focus, Enter or Space to activate controls,
