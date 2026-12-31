@@ -4,12 +4,17 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "logsentinel"
-version = "0.1.0"
-description = "Offline security log forensic analyzer"
+version = "1.0.0"
+description = "Offline security log forensics and threat detection"
+authors = [{name = "Adam Moujtahid"}]
 readme = "README.md"
 license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = ["pydantic>=2.12,<3", "typer>=0.16,<1"]
+
+[project.urls]
+Repository = "https://github.com/admoujta/logsentinel"
 
 [project.optional-dependencies]
 dev = ["pytest>=8,<10", "ruff>=0.11,<1"]
@@ -17,6 +22,9 @@ ml = ["numpy>=2.1,<3", "scikit-learn>=1.6,<2"]
 analysis = ["pandas>=2.2,<4", "scikit-learn>=1.6,<2"]
 dashboard = ["streamlit>=1.69,<2", "plotly>=6,<7"]
 reports = ["reportlab>=4,<5"]
+reporting = ["reportlab>=4.4,<5"]
+pdf-test = ["pypdf>=6,<8"]
+audit = ["bandit>=1.8,<2", "pip-audit>=2.9,<3"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -39,3 +47,6 @@ logsentinel = "logsentinel.cli:app"
 [tool.setuptools.package-data]
 "logsentinel.storage" = ["sql/*.sql"]
 "logsentinel.dashboard" = ["assets/*.toml", "assets/*.css", "assets/*.svg"]
+
+[tool.setuptools.data-files]
+"share/logsentinel/configs" = ["configs/*.toml"]

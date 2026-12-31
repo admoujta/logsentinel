@@ -11,6 +11,7 @@ from logsentinel.dashboard import intelligence, queries, signals, workflows
 from logsentinel.dashboard.components import View, short, utc
 from logsentinel.dashboard.launcher import PACKAGE, Workspace
 from logsentinel.dashboard.overview import overview
+from logsentinel.dashboard.reports import reports
 from logsentinel.investigations.service import Cases
 from logsentinel.storage.connection import StoreError
 from logsentinel.storage.queries import Query
@@ -25,6 +26,7 @@ PAGES = {
     "ML Intelligence": ("neurology", signals.ml),
     "MITRE ATT&CK": ("grid_view", signals.mitre),
     "Audit & History": ("history", workflows.audit),
+    "Reports & Exports": ("picture_as_pdf", reports),
     "System Settings": ("settings", workflows.settings),
 }
 
@@ -84,6 +86,7 @@ def choose(work, svc):
 
 def render(work: Workspace):
     ss = st.session_state
+    pair = ss.pop("report_pair", None)
     if (
         work.port is not None
         and st.context.headers.get("Origin") != f"http://127.0.0.1:{work.port}"
@@ -167,6 +170,12 @@ def render(work: Workspace):
             if v.run["status"] != "COMPLETE":
                 st.warning("Failed attempt. No results published. Review Audit & History.")
                 return
+    if (
+        page == "Reports & Exports"
+        and pair
+        and (pair.info.case_id, pair.info.run_id) == (v.case.case_id, v.run["run_id"])
+    ):
+        ss.report_pair = pair
     PAGES[page][1](v)
 
 

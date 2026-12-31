@@ -78,6 +78,13 @@ its newest attempt. Normal startup makes no selection.
 
 ![Synthetic security overview in Chrome](screenshots/overview.png)
 
+## Reports and exports
+
+The [reporting workspace](reporting.md) adds an eleventh view. Install
+`.[dashboard,reporting]` to enable generation. Select a completed run,
+review disclosure and scope and save the PDF and manifest together.
+Use the [integrity guide](reporting-integrity.md) to verify the downloads.
+
 ## Investigation workflow
 
 1. **Investigation Center** lists the latest cases in the sidebar. Search the
@@ -163,7 +170,7 @@ its newest attempt. Normal startup makes no selection.
     only for an absent database. Confirm backup to create a verified exclusive
     file under `backups/` beside the database. A snapshot does not contain
     the original source files. See [storage recovery](storage.md) before
-    restoring separately. No SQL console, destructive reset or report export
+    restoring separately. No SQL console or destructive reset
     is available in the browser.
 
 ## Operation and troubleshooting
@@ -172,7 +179,7 @@ its newest attempt. Normal startup makes no selection.
   cases or attempts, with older selections available from the directory or
   history. If a selected case or run disappears, the sidebar warns you and
   clears that selection. Choose another entry to resume review.
-  Each page has at most 15 rows plus a lookahead. Source inventory is
+  Each paginated browser table has at most 15 rows plus a lookahead. Source inventory is
   capped at the 32-source case limit. Run history exposes full IDs. Clear filters
   after changing scope if a view is empty.
 - Use Tab and Shift+Tab to move focus, Enter or Space to activate controls,
@@ -194,3 +201,26 @@ its newest attempt. Normal startup makes no selection.
   and backups, and close tabs when done. Case metadata, digests and identifiers
   are visible to the browser. The indicator describes configuration only.
   See the [verification record and residual risks](dashboard-review.md).
+
+## Visual field guide
+
+Follow a single synthetic case through the eleven views. These are application
+captures from separate runs of the seeded scenario above. Run IDs, dates and
+installed versions vary. Open a view at full size to inspect the details.
+
+| View | Question to ask |
+| --- | --- |
+| [Security Overview](screenshots/overview.png) | What changed during this run? |
+| [Investigation Center](screenshots/investigation-synthetic.png) | Which case, lifecycle state and attempt are active? |
+| [Evidence Explorer](screenshots/evidence-synthetic.png) | Which digest and physical record support this observation? |
+| [Threat Detection](screenshots/threats-synthetic.png) | Which detector fired and what could explain it? |
+| [Incident Intelligence](screenshots/incident-synthetic.png) | In what UTC order did related findings occur? |
+| [Risk Analytics](screenshots/risk.png) | Why did this subject rank ahead of others? |
+| [ML Intelligence](screenshots/ml.png) | Which windows exceed the experimental threshold? |
+| [MITRE ATT&CK](screenshots/mitre-synthetic.png) | Which hypotheses warrant investigation? |
+| [Audit & History](screenshots/audit-synthetic.png) | Which operations completed or failed? |
+| [Reports & Exports](screenshots/reporting-synthetic.png) | What scope and disclosure will leave the session? |
+| [System Settings](screenshots/settings-synthetic.png) | Which capabilities and library versions are available? |
+
+Compare the [tablet layout](screenshots/tablet.png) and the
+[detached verification result](screenshots/verification-synthetic.png).

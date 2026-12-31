@@ -57,7 +57,7 @@ in LogSentinel. A missing exposure does not certify the underlying library.
 | 2026-11822, 2026-11824 | <3.53.2 → 3.53.2 | High, FTS5 with unrestricted SQL and defensive mode disabled | Defensive mode on, no FTS5 use or SQL prompt |
 | 2025-70873 | zipfile extension before 3.52.0 → 3.52.0 | Medium, memory read when a malformed archive is opened | No archive extension or dynamic loading |
 | 2025-7709 | <3.50.3 → 3.50.3 | High, memory safety on corrupt FTS5 content | No FTS5 tables, trusted database origin required |
-| [2025-6965](https://nvd.nist.gov/vuln/detail/cve-2025-6965) | <3.50.2 → 3.50.2 | High, unsafe aggregate query shape | Fixed, small aggregate projections only. No SQL from logs, filters or metadata |
+| [2025-6965](https://sqlite.org/cves.html#CVE-2025-6965) | <3.50.2 → 3.50.2 | High, unsafe aggregate query shape | Fixed, small aggregate projections only. No SQL from logs, filters or metadata |
 | 2025-3277, 2025-29087 | <3.49.1 → 3.49.1 | High, memory safety with large concatenation inputs | Fixed on all tested builds. No concat_ws |
 | 2025-29088, 2025-52099 | <3.49.1 → 3.49.1 | Medium, invalid native allocator configuration | Fixed on tested builds. No application control over lookaside allocation |
 | 2026-119586 | SQLite command shell only | High if shell recovery output is executed as commands | No shell recovery. Use the native backup API and a new destination |

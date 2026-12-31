@@ -23,6 +23,7 @@ from logsentinel.evidence import IngestionError, Limits
 from logsentinel.ingestion import DEFAULT_LIMITS, ingest
 from logsentinel.investigations.cli import case, database
 from logsentinel.parsers import Format
+from logsentinel.reporting.cli import report
 from logsentinel.risk.config import load_config as load_risk_config
 from logsentinel.risk.engine import RiskResult, assess
 from logsentinel.synthetic import MAX_ROWS, generate
@@ -32,6 +33,7 @@ app.command("dashboard")(dashboard)
 app.command("dashboard-demo")(demo)
 app.add_typer(database, name="db")
 app.add_typer(case, name="case")
+app.add_typer(report, name="report")
 
 
 @app.callback()
