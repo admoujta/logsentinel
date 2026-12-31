@@ -72,6 +72,7 @@ class Manifest(Frozen):
     pdf_bytes: int = Field(gt=0, le=PDF_LIMIT)
     pages: int = Field(gt=0, le=PAGE_LIMIT)
     evidence: dict[Digest, Check] = Field(min_length=1, max_length=SOURCE_LIMIT)
+    ml_history: dict[Literal["training", "calibration"], tuple[Digest, ...]]
     omitted: dict[Section, PositiveInt]
     scope: Literal["bounded summary", "all scoped rows"]
 
@@ -117,6 +118,7 @@ def pack(s: Snapshot, uid: str, stamp: str, pdf: bytes, pages: int) -> Bundle:
         pdf_bytes=len(pdf),
         pages=pages,
         evidence={r["digest"]: r["verification"] for r in s.sources},
+        ml_history=s.run["model"]["history"] if s.run["model"] else {},
         omitted=s.omitted,
         scope="bounded summary" if s.omitted else "all scoped rows",
     )

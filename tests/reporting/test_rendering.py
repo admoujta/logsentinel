@@ -82,3 +82,39 @@ def test_empty_and_pagination(sample):
         else:
             assert s.omitted and "Bounded summary" in text
             assert text.count("Source / ordinals") > 1
+
+
+@pytest.mark.parametrize(
+    ("text", "reason"), [("x" * 4097, "text_limit"), ("x\n" * 90, "row_limit")]
+)
+def test_oversized_stored_payload(sample, text, reason):
+    path, req, _ = sample
+    s = snapshot(path, req)
+    row = s.details["incidents"][0]
+    incident = json.loads(row["payload"])
+    incident["links"][0]["reason"] = text
+    row["payload"] = json.dumps(incident)
+    with pytest.raises(ReportError, match=reason):
+        read(s)
+
+
+def test_real_ml_history(tmp_path):
+    pytest.importorskip("sklearn")
+    from logsentinel.dashboard.demo import seed
+    from logsentinel.reporting.models import Request
+    from logsentinel.reporting.service import generate
+    from logsentinel.storage.queries import Query
+
+    root = tmp_path / "demo"
+    seed(root, True)
+    path = root / "demo.db"
+    svc = Cases(path)
+    case = svc.search(Query(view="cases"))[0]
+    cid = case["case_id"]
+    run = svc.search(Query(view="runs", case_id=cid))[0]
+    req = Request(type="technical", case_id=cid, run_id=run["run_id"], summary=True)
+    pair = generate(path, req)
+    text = " ".join(page.extract_text() for page in pdf.PdfReader(BytesIO(pair.pdf)).pages)
+    assert pair.info.ml_history["training"][0] in "".join(text.split())
+    assert "20%" in text and "99.17%" in text and "19 flagged" in text
+    assert "demo-ops" not in text

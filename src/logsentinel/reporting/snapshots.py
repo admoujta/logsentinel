@@ -1,5 +1,6 @@
 """One scoped read transaction. Keep locators out of the presentation model."""
 
+import json
 from dataclasses import dataclass
 from pathlib import Path
 from sqlite3 import Connection
@@ -8,6 +9,8 @@ from logsentinel.evidence import IngestionError, Limits, evidence
 from logsentinel.reporting.models import SOURCE_LIMIT, ReportError, Request
 from logsentinel.storage.connection import connect, transaction
 from logsentinel.storage.repositories import lookup
+
+SNAPSHOT_LIMIT = 8 * 1024 * 1024
 
 
 @dataclass(frozen=True)
@@ -63,7 +66,7 @@ def snapshot(path: Path, req: Request) -> Snapshot:
             ).fetchone()
         )
 
-        remaining = 8 * 1024 * 1024
+        remaining = SNAPSHOT_LIMIT
 
         def rows(sql, params=key):
             nonlocal remaining
@@ -159,11 +162,16 @@ def snapshot(path: Path, req: Request) -> Snapshot:
                 totals[section] = db.execute(count, (req.case_id,)).fetchone()[0]
                 details[section] = rows(query, (req.case_id, req.limit))
         model = db.execute(
-            "SELECT algorithm,model_id FROM models WHERE case_id=? AND run_id=?", key
+            "SELECT algorithm,model_id,payload FROM models WHERE case_id=? AND run_id=?", key
         ).fetchone()
         if (run["kind"] == "ml") != bool(model):
             raise ReportError("snapshot_inconsistent")
         run["model"] = dict(model) if model else None
+        if model:
+            card = json.loads(run["model"].pop("payload"))
+            run["model"]["history"] = {
+                role: tuple(x["sha256"] for x in card[role]) for role in ("training", "calibration")
+            }
     for source in sources:
         location = Path(source.pop("locator"))
         source["verification"] = _check(location, source) if req.verify_evidence else "stored only"

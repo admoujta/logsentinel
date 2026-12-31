@@ -94,3 +94,28 @@ def test_failure(sample, tmp_path, monkeypatch, fault):
     assert history(path)[-1].startswith("report.failed")
     assert not any("completed" in item for item in history(path))
     assert not list(root.rglob("*.pdf")) and not list(root.rglob("*.json"))
+
+
+@pytest.mark.parametrize("swap", ["manifest", "inode"])
+def test_replace_after_staging(sample, tmp_path, monkeypatch, swap):
+    from logsentinel.reporting.integrity import Manifest
+
+    db, req, _ = sample
+
+    def substitute(pdf, reference):
+        if swap == "manifest":
+            other = Manifest.model_validate_json(reference.read_bytes()).model_copy(
+                update={"report_id": "0" * 32}
+            )
+            reference.write_bytes(other.encode())
+        else:
+            temp = pdf.with_suffix(".new")
+            temp.write_bytes(pdf.read_bytes())
+            temp.replace(pdf)
+        return verify(pdf, reference)
+
+    monkeypatch.setattr(service, "verify", substitute)
+    with pytest.raises(ReportError, match="replaced"):
+        service.generate(db, req, tmp_path)
+    assert history(db)[-1].startswith("report.failed")
+    assert bool(list(tmp_path.rglob("report.pdf"))) == (swap == "inode")

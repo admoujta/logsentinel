@@ -219,6 +219,15 @@ def _ml(d, items, keys):
         "Under distribution shift 99.17% of windows were flagged. These study results "
         "do not measure this run. Anomaly scores are not probabilities."
     )
+    d.note(
+        "Historical ML inputs (stored only). With no separate calibration file, "
+        "calibration uses later history buckets."
+    )
+    d.table(
+        ["Role", "Historical SHA-256"],
+        [20, 80],
+        [(role, sha) for role, entries in model["history"].items() for sha in entries],
+    )
     d.table(
         ["Window UTC", "Score / cutoff", "Signal", "Source / window ordinals"],
         [23, 22, 17, 38],

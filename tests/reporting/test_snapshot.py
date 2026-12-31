@@ -42,3 +42,12 @@ def test_inconsistent_snapshot(sample, sql):
         db.execute(sql)
     with pytest.raises(ReportError):
         snapshot(path, req)
+
+
+def test_snapshot_budget(sample, monkeypatch):
+    from logsentinel.reporting import snapshots
+
+    db, req, _ = sample
+    monkeypatch.setattr(snapshots, "SNAPSHOT_LIMIT", 1000)
+    with pytest.raises(ReportError, match="snapshot_limit"):
+        snapshot(db, req)
