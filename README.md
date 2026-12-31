@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="src/logsentinel/dashboard/assets/logo.svg" alt="LogSentinel navy shield with cyan pulse" width="96">
+  <img src="src/logsentinel/dashboard/assets/logo.svg" alt="LogSentinel navy shield with cyan pulse" width="144">
 </p>
 
 <h1 align="center">LogSentinel</h1>
@@ -13,8 +13,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/admoujta/logsentinel/actions/workflows/ci.yml"><img alt="Python checks on develop" src="https://github.com/admoujta/logsentinel/actions/workflows/ci.yml/badge.svg?branch=develop"></a>
-  <img alt="Version 1.0.0 prepared" src="https://img.shields.io/badge/prepared-v1.0.0-0e7490?style=flat-square">
+  <a href="https://github.com/admoujta/logsentinel/actions/workflows/ci.yml"><img alt="Python checks on main" src="https://github.com/admoujta/logsentinel/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/admoujta/logsentinel/releases/tag/v1.0.0"><img alt="Official release v1.0.0" src="https://img.shields.io/badge/release-v1.0.0-0e7490?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-16a34a?style=flat-square"></a>
   <img alt="Offline by design" src="https://img.shields.io/badge/runtime-offline--first-0f766e?style=flat-square">
 </p>
@@ -37,6 +37,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/admoujta/logsentinel/releases/tag/v1.0.0"><strong>Download v1.0.0</strong></a> ·
   <a href="#overview">Overview</a> ·
   <a href="#architecture">Architecture</a> ·
   <a href="#quick-start">Quick start</a> ·
@@ -51,12 +52,14 @@
 
 ## Overview
 
+<p align="center"><strong>DEFENSIVE SECURITY &nbsp; / &nbsp; DIGITAL FORENSICS &nbsp; / &nbsp; THREAT INTELLIGENCE</strong></p>
+
 **LogSentinel** helps an analyst answer three questions about a suspicious login. What happened, which observations belong together, and what should I review first? Start with local log copies, follow a lead to the exact supporting records and hand over a scoped PDF with a separate integrity reference.
 
 The project has three objectives. Preserve original bytes, explain each decision and keep the analyst in control. All analysis runs locally without telemetry, hosted inference or automatic response.
 
 > [!NOTE]
-> **1.0.0 is prepared for independent review.** This educational project has no production certification. Public examples and evaluations use synthetic evidence. Findings are hypotheses that require human review.
+> **[v1.0.0 — First Official Release](https://github.com/admoujta/logsentinel/releases/tag/v1.0.0) is published.** This educational project has no production certification. Public examples and evaluations use synthetic evidence. Findings are hypotheses that require human review.
 
 | **6** deterministic rules | **11** dashboard views | **3** PDF formats | **601** tests passed |
 | :---: | :---: | :---: | :---: |
@@ -224,9 +227,11 @@ A case owns its registered copies, audit history and analysis attempts. Verified
 
 ## Quick start
 
-Use a reviewed 1.0.0 source checkout on a trusted local POSIX workstation. Python 3.12–3.14 is tested on macOS and in the Ubuntu CI matrix. Run from the checkout root. Installation needs package access or a prepared wheelhouse. The following example uses core only.
+Use the official v1.0.0 source checkout on a trusted local POSIX workstation. Python 3.12–3.14 is tested on macOS and in the Ubuntu CI matrix. Run from the checkout root. Installation needs package access or a prepared wheelhouse. The following example uses core only.
 
 ```bash
+git clone --branch v1.0.0 https://github.com/admoujta/logsentinel.git
+cd logsentinel
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install .
@@ -410,7 +415,7 @@ python -m pytest -q
 logsentinel version
 ```
 
-GitHub Actions runs the checks on Python 3.12, 3.13 and 3.14. See the [Phase 9 post-merge run](https://github.com/admoujta/logsentinel/actions/runs/52926281297) and the [current workflow](.github/workflows/ci.yml).
+GitHub Actions runs the checks on Python 3.12, 3.13 and 3.14. The final [release PR](https://github.com/admoujta/logsentinel/pull/15) and [main post-merge workflow](https://github.com/admoujta/logsentinel/actions/runs/52935012093) passed all 42 jobs combined. See the [current workflow](.github/workflows/ci.yml).
 
 ## Delivery history
 
@@ -425,11 +430,13 @@ GitHub Actions runs the checks on Python 3.12, 3.13 and 3.14. See the [Phase 9 p
 | 07 | Local investigation storage (SQLite) | Integrated |
 | 08 | Interactive investigation dashboard | Integrated |
 | 09 | PDF reporting, hardening and security review | Integrated |
-| 10 | Final release and portfolio demonstration | Prepared locally for review |
+| 10 | Final release and portfolio demonstration | Published — v1.0.0 |
 
-Publication, integration and tagging require separate authorization.
+All ten phases are complete. The first official release is available on [GitHub Releases](https://github.com/admoujta/logsentinel/releases/tag/v1.0.0). Installation from the tagged source is supported; no PyPI publication is claimed.
 
 ## Documentation
+
+**Release resources:** [Official release](https://github.com/admoujta/logsentinel/releases/tag/v1.0.0) · [Changelog](CHANGELOG.md) · [Security policy](SECURITY.md) · [Release checklist](docs/release-checklist.md).
 
 | Area | Reference |
 | --- | --- |
